@@ -191,4 +191,10 @@ demographics<- get_su_lakemart_parquet_file(
   az_container
 )|>    janitor::clean_names()
 
+maternity_beddays <- get_su_lakemart_parquet_file(
+  "maternity_beddays.parquet/part",
+  az_files,
+  az_container
+) |> janitor::clean_names()
+
 

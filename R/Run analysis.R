@@ -56,7 +56,8 @@ run_maternity_project <- function(refresh_data = FALSE) {
 
   # 1. LOAD PARQUETS ONCE PER SESSION, OR WHEN EXPLICITLY REFRESHED --------
   # These are the inputs used by the report; standalone matrix tables are not.
-  parquet_objects <- c("final_cohort_2326", "total_births_by_LA_2326", "demographics")
+  parquet_objects <- c("final_cohort_2326", "total_births_by_LA_2326", "demographics",
+    "maternity_beddays")
   inputs_loaded <- all(vapply(parquet_objects, exists, logical(1),
     envir = .GlobalEnv, inherits = FALSE))
   if (refresh_data || !inputs_loaded) {
@@ -75,7 +76,16 @@ run_maternity_project <- function(refresh_data = FALSE) {
   progress("Analysis and demographic charts prepared.")
   progress("Preparing length-of-stay histograms...")
   source("R/LOS Additional Analysis.R", local = .GlobalEnv, encoding = "UTF-8")
-  run_los_additional_analysis(refresh_data = refresh_data)
+  # The input-loading step above also loads/refreshes maternity_beddays.
+  run_los_additional_analysis()
+
+  # Do not start a lengthy render with a missing or stale LOS output.
+  missing_outputs <- output_files[!file.exists(output_files)]
+  if (length(missing_outputs))
+    stop("Analysis did not create required output: ", paste(missing_outputs, collapse = ", "))
+  los_check <- read_report_rds(".los_additional_analysis.rds", run_id)
+  if (!identical(los_check$version, "los-v2") || length(los_check$charts) != 9L)
+    stop("LOS preparation did not create the nine current charts.")
 
   # 3. MARK THE SAVED ANALYSIS READY -------------------------------------
   # save_report_rds attaches run metadata during the original write.
@@ -99,6 +109,8 @@ run_maternity_project <- function(refresh_data = FALSE) {
     "R", "data", "config", "assets", output_files, ".analysis_run.rds")
   if (!all(file.copy(render_inputs, render_folder, recursive = TRUE)))
     stop("Could not copy the report inputs into the temporary folder.")
+  if (!file.exists(file.path(render_folder, ".los_additional_analysis.rds")))
+    stop("LOS output was not copied into the render folder.")
   saveRDS(run_info, file.path(render_folder, ".analysis_run.rds"))
   progress("Rendering report...")
   # Stream Quarto output to the console; a locked project log must not prevent

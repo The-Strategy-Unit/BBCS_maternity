@@ -31,7 +31,8 @@ run_maternity_project <- function(refresh_data = FALSE) {
   # Clear prepared data, keeping the last HTML until its replacement is ready.
   progress("Preparing output files...")
   output_files <- c(".ons_exploration.rds", ".patient_flows.rds",
-    ".delivery_geography.rds", ".projections.rds", ".demo_sankeys.rds")
+    ".delivery_geography.rds", ".projections.rds", ".demo_sankeys.rds",
+    ".los_additional_analysis.rds")
   generated_paths <- c(output_files, ".analysis_run.rds")
   checked_paths <- c(generated_paths, "_site")
   for (item in checked_paths[file.exists(checked_paths)]) {
@@ -72,6 +73,9 @@ run_maternity_project <- function(refresh_data = FALSE) {
   progress("Preparing demographic charts...")
   source("R/Demo Sankeys.R", local = .GlobalEnv, encoding = "UTF-8")
   progress("Analysis and demographic charts prepared.")
+  progress("Preparing length-of-stay histograms...")
+  source("R/LOS Additional Analysis.R", local = .GlobalEnv, encoding = "UTF-8")
+  run_los_additional_analysis(refresh_data = refresh_data)
 
   # 3. MARK THE SAVED ANALYSIS READY -------------------------------------
   # save_report_rds attaches run metadata during the original write.

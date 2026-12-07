@@ -3590,6 +3590,35 @@ htmltools::browsable(demo_sankey_charts$delivery_pattern_profiles$ICB_Cluster$et
 :::
 ::::
 
+# 6. Length of stay {#length-of-stay}
+
+Full days by birth provider; one count per pregnancy. Totals include NULL LOS; histograms exclude missing or invalid LOS. Counts follow the report's disclosure rules.
+
+```{r}
+#| label: los-load
+source("R/LOS Additional Analysis.R")
+los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
+if (!identical(los_analysis$version, "los-v2"))
+  stop("Run R/Run analysis.R to prepare the updated LOS charts.")
+los_charts <- los_analysis$charts
+```
+
+::::: panel-tabset
+## Trusts
+
+```{r}
+#| label: los-trust-grid
+htmltools::browsable(los_chart_grid(los_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3")))
+```
+
+## ICBs and BBCS
+
+```{r}
+#| label: los-icb-cluster-grid
+htmltools::browsable(los_chart_grid(los_charts, c("QUA", "QHL", "BBCS")))
+```
+:::::
+
 # References {#method-1-references}
 
 1.  [ONS, *User guide to birth statistics*](https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/livebirths/methodologies/userguidetobirthstatistics).

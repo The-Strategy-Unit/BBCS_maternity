@@ -5,9 +5,9 @@ source("R/demographics.R", encoding = "UTF-8")
 demo_period <- "2023/24\u20132025/26"
 
 # Display order and colours shared by all ethnicity charts.
-report_ethnicity_colours <- c("Asian or Asian British" = "#006747",
-  "Black or Black British" = "#330072", Mixed = "#ED8B00", Other = "#AE2573",
-  White = "#5881C1", Unknown = "#959595")
+report_ethnicity_colours <- c("Asian or Asian British" = "#28A197",
+  "Black or Black British" = "#801650", Mixed = "#F46A25", Other = "#3D3D3D",
+  White = "#A285D1", Unknown = "#12436D")
 
 report_ethnicity_group <- function(value) {
   dplyr::case_when(
@@ -1035,7 +1035,7 @@ demographics_cleaned <- prepare_demographics(demographics)
 # Section 5 also includes a pooled Other trusts card.
 demo_delivery_profiles <- build_delivery_pattern_profiles(get("Demo Sankeys"))
 demo_sankey_charts <- list(
-  version = "demographic-profile-v50",
+  version = "demographic-profile-v51",
   cohort_total = dc_count(sum(`Demo Sankeys`$N)),
   booking_totals = with(`Demo Sankeys`, dc_count(c(
     anywhere = sum(N[Booking != "No booking"]),

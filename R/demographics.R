@@ -1,7 +1,6 @@
 # Clean Sarah's person_id_mother / lsoa_2011 / ethnicity extract before joining.
 demographic_ethnicity_groups <- c(W = "White", M = "Mixed", A = "Asian or Asian British",
-  B = "Black or Black British", OOC = "Other ethnic groups - Chinese",
-  OO = "Other ethnic groups - Any other", Z = "Not stated", TC = "Two conflicting")
+  B = "Black or Black British", O = "Other", Unknown = "Unknown")
 
 demographic_mother_id <- function(x) {
   x <- as.character(x)
@@ -42,9 +41,12 @@ prepare_demographics <- function(demographics,
     status <- if (!length(parts)) "Missing" else if (length(parts) > 2L)
       "More than two supplied values: review" else if (any(!codes %in% ethnicity_lookup$code))
       "Code outside supplied grid: review" else if (length(codes) == 1L) "Single category" else "Pair grid"
-    group <- NA_character_
+    group <- "Unknown"
     if (status == "Single category") group <- ethnicity_lookup$group_code[match(codes, ethnicity_lookup$code)]
     if (status == "Pair grid") group <- pair_rules[codes[2], codes[1]]
+    # Keep the reason for Unknown in QA, separate from the six report groups.
+    if (status == "Single category" && codes == "Z") status <- "Not stated"
+    if (status == "Pair grid" && group == "Unknown") status <- "Two conflicting"
     broad <- unname(demographic_ethnicity_groups[group])
     description <- if (status == "Single category")
       ethnicity_lookup$description[match(codes, ethnicity_lookup$code)] else broad
@@ -54,7 +56,7 @@ prepare_demographics <- function(demographics,
     data.frame(ethnicity_raw = value, ethnicity_group_code = group, ethnicity_broad = broad,
       ethnicity_description = description,
       ethnicity_source_description = if (length(parts)) paste(source_description, collapse = " | ") else NA_character_,
-      ethnicity_status = if (!is.na(group) && group == "TC") "Two conflicting" else status)
+      ethnicity_status = status)
   })
   ethnicity_clean <- if (length(ethnicity_clean)) dplyr::bind_rows(ethnicity_clean) else
     data.frame(ethnicity_raw = character(), ethnicity_group_code = character(), ethnicity_broad = character(),

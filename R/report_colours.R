@@ -308,8 +308,13 @@ imd_quintile_colours <- function(values) {
   colours
 }
 
+# Existing dark green, lightened in age order; IMD retains its original blues.
+age_gradient <- function(n) {
+  grDevices::colorRampPalette(c("#006747", "#D0E4DD"))(n)
+}
+
 age_band_colours <- function(values) {
-  key <- stats::setNames(c("#08306B", "#08519C", "#2171B5", "#4292C6", "#6BAED6", "#9ECAE1", "#C6DBEF"),
+  key <- stats::setNames(age_gradient(7),
     c("Under 20", "20-24", "25-29", "30-34", "35-39", "40-44", "45+"))
   colours <- unname(key[as.character(values)])
   colours[is.na(colours)] <- "#959595"
@@ -324,7 +329,7 @@ age_series_colours <- function(values) {
   lower <- suppressWarnings(as.numeric(sub("^([0-9]+).*$", "\\1", labels)))
   lower[grepl("^Under", labels)] <- 0
   ordered <- labels[order(lower, labels, na.last = TRUE)]
-  stats::setNames(grDevices::colorRampPalette(c("#08306B", "#C6DBEF"), space = "Lab")(length(ordered)), ordered)
+  stats::setNames(age_gradient(length(ordered)), ordered)
 }
 
 residence_ribbon_colours <- function(values) {

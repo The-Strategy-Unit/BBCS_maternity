@@ -1,3 +1,52 @@
+#LOS additions
+az_files <- AzureStor::list_adls_files(
+  az_container, folder, recursive = TRUE
+)
+
+maternity_beddays <- get_su_lakemart_parquet_file(
+  "maternity_beddays.parquet/part",
+  az_files,
+  az_container
+) |> janitor::clean_names()
+
+# Show every column name and its data type
+print(
+  data.frame(
+    column = names(maternity_beddays),
+    type = vapply(
+      maternity_beddays,
+      function(x) paste(class(x), collapse = ", "),
+      character(1)
+    )
+  ),
+  row.names = FALSE
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # Run after loading the MSDS objects; every check prints in the console.
 # Exact internal counts only. No files are written and source objects are unchanged.
 suppressPackageStartupMessages(library(dplyr))

@@ -76,8 +76,8 @@ if (!identical(first_draft_projections$projection_geography$version, "english-on
 if (is.null(first_draft_projections$sankey_comparison_cluster_las))
   stop("Regenerate the projection charts with R/Run analysis.R for the grouped LA flow view.")
 demo_sankey_charts <- read_report_rds(".demo_sankeys.rds", report_run$run_id)
-if (!identical(demo_sankey_charts$version, "demographic-profile-v50"))
-  stop("Regenerate the report charts with R/Run analysis.R to rebuild the count and percentage views in section 5.1.")
+if (!identical(demo_sankey_charts$version, "demographic-profile-v51"))
+  stop("Regenerate the report charts with R/Run analysis.R to apply the updated ethnicity rules and demographic colours.")
 ```
 
 ```{r}
@@ -2642,7 +2642,7 @@ htmltools::browsable(retrospective_error_trends(delivery_errors, booking_errors)
 
 All charts in this section start with the three-route BBCS cohort, pooled across 2023/24–2025/26. Each qualifying pregnancy row contributes once, whether it has a delivery and booking, a delivery without a recorded booking, or a booking without a recorded delivery. Separate pregnancies for the same woman remain separate. Records without either event remain visible too. There is no further event-year filter: missing dates and bookings before the delivery year do not remove a cohort record.
 
-A booking is recorded when a booking provider or appointment date is supplied; a delivery uses the recorded birth flag. Due years do not establish either event. Maternal age follows the [shared assignment](#msds-inputs). Where two residence LSOAs are supplied, one is selected at random with a repeatable choice per mother, then linked to [English IMD 2019 on 2011 LSOAs](https://www.gov.uk/government/statistics/english-indices-of-deprivation-2019). The source deciles are combined into quintiles: deciles 1–2 form quintile 1 (most deprived), 3–4 form quintile 2, 5–6 form quintile 3, 7–8 form quintile 4 and 9–10 form quintile 5 (least deprived). Missing or unmatched LSOAs retain an unknown quintile. Counts are combined before disclosure controls are applied. Ethnicity uses NHS category descriptions and broad groups, with paired codes resolved using the agreed combination grid. All ethnicity charts use the same six groups in order: Asian or Asian British, Black or Black British, Mixed, Other, White and Unknown. Other combines the Chinese and any other ethnic group categories in the supplied NHS lookup. Unknown includes missing, not stated, unrecognised and unresolved conflicting records. Counts are controlled independently for display, so displayed subgroup totals can differ from the overall total, particularly when many small groups are shown.
+A booking is recorded when a booking provider or appointment date is supplied; a delivery uses the recorded birth flag. Due years do not establish either event. Maternal age follows the [shared assignment](#msds-inputs). Where two residence LSOAs are supplied, one is selected at random with a repeatable choice per mother, then linked to [English IMD 2019 on 2011 LSOAs](https://www.gov.uk/government/statistics/english-indices-of-deprivation-2019). The source deciles are combined into quintiles: deciles 1–2 form quintile 1 (most deprived), 3–4 form quintile 2, 5–6 form quintile 3, 7–8 form quintile 4 and 9–10 form quintile 5 (least deprived). Missing or unmatched LSOAs retain an unknown quintile. Counts are combined before disclosure controls are applied. Ethnicity uses NHS category descriptions and broad groups, with paired codes resolved using the updated combination grid. Two codes within the same broad group retain that group; codes from different broad groups become Unknown. A recognised code paired with Z (not stated) retains the recognised group; two Z codes become Unknown. A single recognised code retains its broad group. All ethnicity charts use the same six groups in order: Asian or Asian British, Black or Black British, Mixed, Other, White and Unknown. Other combines the Chinese and any other ethnic group categories in the supplied NHS lookup. Unknown includes missing, not stated, unrecognised, malformed or more-than-two-code records, and pairs from different broad groups. Counts are controlled independently for display, so displayed subgroup totals can differ from the overall total, particularly when many small groups are shown.
 
 ## 4.1 Demographic overview {#demographic-overview}
 
@@ -3059,7 +3059,7 @@ cohort_profile_panels <- function(chart_name) {
   titles <- c(age = "Age band", imd = "IMD quintile", ethnicity = "Ethnicity")
   notes <- c(age = "Assigned maternal age, using the shared definition in the counting rules.",
     imd = "English IMD 2019: quintile 1 (most deprived) and quintile 5 (least deprived). Missing or unmatched areas remain Unknown.",
-    ethnicity = "Unknown includes missing, not stated, unrecognised and unresolved conflicting records.")
+    ethnicity = "Unknown includes missing, not stated, unrecognised, malformed or more-than-two-code records, and pairs from different broad groups.")
   htmltools::div(class = "demo-sankey-grid cohort-overview-grid", lapply(names(titles), function(field) {
     htmltools::div(class = "demo-sankey-panel", htmltools::tags$h5(titles[[field]]),
       chart_total(demo_sankey_charts$cohort_total, "BBCS cohort pregnancies"),

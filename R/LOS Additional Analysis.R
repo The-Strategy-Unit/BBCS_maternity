@@ -103,11 +103,101 @@ build_los_additional_analysis <- function(data) {
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
     cdf_panel <- histogram
     cdf_panel$children[[3]] <- cdf_chart
-    list(histogram = histogram, cdf = cdf_panel)
+
+    # Summary estimates use the same protected cumulative distribution as the
+    # CDF. Never pass individual pregnancy records or raw counts to Plotly.
+    summary <- c(q1 = NA_real_, median = NA_real_, q3 = NA_real_, mean = NA_real_,
+      lower = NA_real_, upper = NA_real_, p90 = NA_real_)
+    if (length(values)) {
+      weights <- diff(c(0, cumulative_all))
+      percentile <- function(p) observed_days[which(cumulative_all >= p * denominator)[1]]
+      quartiles <- vapply(c(0.25, 0.5, 0.75), percentile, numeric(1))
+      spread <- quartiles[3] - quartiles[1]
+      inside <- observed_days[weights > 0 & observed_days >= quartiles[1] - 1.5 * spread &
+        observed_days <= quartiles[3] + 1.5 * spread]
+      summary <- c(q1 = quartiles[1], median = quartiles[2], q3 = quartiles[3],
+        mean = sum(observed_days * weights) / denominator,
+        lower = min(inside), upper = max(inside), p90 = percentile(0.9))
+    }
+
+    band_labels <- c(as.character(0:10), "11-20", "21-30", "31+")
+    bands <- ifelse(values <= 10, as.character(values),
+      ifelse(values <= 20, "11-20", ifelse(values <= 30, "21-30", "31+")))
+    band_counts <- dc_count(tabulate(match(bands, band_labels), nbins = length(band_labels)))
+    # As in the demographic percentage charts, normalise protected cells.
+    band_total <- sum(band_counts)
+    shares <- if (band_total > 0) band_counts / band_total else rep(NA_real_, length(band_labels))
+    band_chart <- plotly::plot_ly(x = band_labels, y = shares, type = "bar",
+      marker = list(color = "#005EB8", line = list(width = 0)),
+      text = if (band_total > 0) scales::percent(shares, accuracy = 0.1) else rep("", length(band_labels)),
+      textposition = "outside", textangle = -90, textfont = list(size = 12), cliponaxis = FALSE,
+      customdata = paste0("Pregnancies: ", scales::comma(band_counts, accuracy = 1),
+        "<br>Displayed valid-LOS base: ", scales::comma(band_total, accuracy = 1)),
+      hovertemplate = "LOS: %{x} days<br>%{y:.1%}<br>%{customdata}<extra></extra>",
+      height = 350) |>
+      plotly::layout(showlegend = FALSE, bargap = 0.15,
+        xaxis = list(title = "LOS band (days)", type = "category", categoryorder = "array",
+          categoryarray = band_labels, tickmode = "array", tickvals = band_labels, tickangle = -90),
+        yaxis = list(title = "Pregnancies with valid LOS (%)", range = c(0, 1.08),
+          tickvals = seq(0, 1, 0.25), tickformat = ".0%"),
+        margin = list(l = 65, r = 15, t = 25, b = 75),
+        font = list(family = "Arial", size = 13)) |>
+      plotly::config(displayModeBar = FALSE, responsive = TRUE)
+    if (!length(values)) band_chart <- plotly::layout(band_chart, annotations = list(list(
+      text = "No recorded valid LOS", x = 0.5, y = 0.5,
+      xref = "paper", yref = "paper", showarrow = FALSE)))
+    band_panel <- histogram
+    band_panel$children[[3]] <- band_chart
+    list(histogram = histogram, cdf = cdf_panel, bands = band_panel,
+      summary = summary, total = total, missing = missing, invalid = invalid)
   })
-  list(version = "los-v3",
+  names(charts) <- names(groups)
+  box_summary <- do.call(rbind, lapply(charts, `[[`, "summary"))
+  box_limit <- max(c(10, box_summary[, c("upper", "mean")]), na.rm = TRUE) * 1.1
+  box_plot <- function(codes) {
+    stats <- box_summary[codes, , drop = FALSE]
+    rows <- seq_along(codes)
+    fmt <- function(x) ifelse(is.finite(x), formatC(x, format = "f", digits = 1), "n/a")
+    notes <- lapply(rows, function(i) list(x = 1.02, y = i, xref = "paper", yref = "y",
+      xanchor = "left", align = "left", showarrow = FALSE,
+      text = if (is.finite(stats[i, "median"])) paste0(
+        "Median: ", fmt(stats[i, "median"]), " | Mean: ", fmt(stats[i, "mean"]),
+        "<br>Q1-Q3: ", fmt(stats[i, "q1"]), "-", fmt(stats[i, "q3"]),
+        " | IQR: ", fmt(stats[i, "q3"] - stats[i, "q1"]),
+        "<br>90th percentile: ", fmt(stats[i, "p90"])) else "No recorded valid LOS"))
+    row_labels <- vapply(codes, function(code) paste0(
+      gsub("\n", "<br>", stringr::str_wrap(labels[[code]], width = 29), fixed = TRUE),
+      "<br>Total: ", scales::comma(charts[[code]]$total, accuracy = 1),
+      " | NULL: ", scales::comma(charts[[code]]$missing, accuracy = 1),
+      if (charts[[code]]$invalid > 0) paste0(" | Invalid: ",
+        scales::comma(charts[[code]]$invalid, accuracy = 1)) else ""), character(1))
+    plotly::plot_ly(type = "box", orientation = "h", y = rows,
+      q1 = unname(stats[, "q1"]), median = unname(stats[, "median"]),
+      q3 = unname(stats[, "q3"]), lowerfence = unname(stats[, "lower"]),
+      upperfence = unname(stats[, "upper"]), boxpoints = FALSE,
+      line = list(color = "#005EB8"), fillcolor = "rgba(0,94,184,0.18)",
+      name = "Median and IQR", showlegend = FALSE,
+      height = 100 + 100 * length(codes)) |>
+      plotly::add_trace(type = "scatter", mode = "markers", inherit = FALSE,
+        x = unname(stats[, "mean"]), y = rows, name = "Mean",
+        marker = list(symbol = "diamond", size = 9, color = "#333333"),
+        text = unname(labels[codes]),
+        hovertemplate = "%{text}<br>Mean LOS: %{x:.1f} days<extra></extra>") |>
+      plotly::layout(
+        xaxis = list(title = "LOS (days)", range = c(-0.25, box_limit), zeroline = FALSE),
+        yaxis = list(title = "", range = c(length(codes) + 0.6, 0.4),
+          tickmode = "array", tickvals = rows, ticktext = row_labels, zeroline = FALSE),
+        annotations = notes, margin = list(l = 265, r = 280, t = 20, b = 65),
+        legend = list(orientation = "h", x = 0, y = -0.12),
+        font = list(family = "Arial", size = 13)) |>
+      plotly::config(displayModeBar = FALSE, responsive = TRUE)
+  }
+  list(version = "los-v4",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
-    cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)))
+    cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
+    band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),
+    box_plots = list(Trusts = box_plot(names(trusts)),
+      ICBs_BBCS = box_plot(c("QUA", "QHL", "BBCS"))))
 }
 
 los_chart_grid <- function(charts, codes) {

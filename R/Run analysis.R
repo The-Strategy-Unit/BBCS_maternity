@@ -74,7 +74,7 @@ run_maternity_project <- function(refresh_data = FALSE) {
   progress("Preparing demographic charts...")
   source("R/Demo Sankeys.R", local = .GlobalEnv, encoding = "UTF-8")
   progress("Analysis and demographic charts prepared.")
-  progress("Preparing length-of-stay histograms and empirical CDFs...")
+  progress("Preparing length-of-stay charts...")
   source("R/LOS Additional Analysis.R", local = .GlobalEnv, encoding = "UTF-8")
   # The input-loading step above also loads/refreshes maternity_beddays.
   run_los_additional_analysis()
@@ -84,9 +84,10 @@ run_maternity_project <- function(refresh_data = FALSE) {
   if (length(missing_outputs))
     stop("Analysis did not create required output: ", paste(missing_outputs, collapse = ", "))
   los_check <- read_report_rds(".los_additional_analysis.rds", run_id)
-  if (!identical(los_check$version, "los-v3") || length(los_check$charts) != 9L ||
-      length(los_check$cdf_charts) != 9L)
-    stop("LOS preparation did not create the nine histograms and nine empirical CDFs.")
+  if (!identical(los_check$version, "los-v4") || length(los_check$charts) != 9L ||
+      length(los_check$cdf_charts) != 9L || length(los_check$band_charts) != 9L ||
+      length(los_check$box_plots) != 2L)
+    stop("LOS preparation did not create all four chart subsections.")
 
   # 3. MARK THE SAVED ANALYSIS READY -------------------------------------
   # save_report_rds attaches run metadata during the original write.

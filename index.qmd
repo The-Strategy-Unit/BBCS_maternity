@@ -3598,7 +3598,7 @@ Full days by birth provider; one count per pregnancy. Histograms show LOS days 0
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v3"))
+if (!identical(los_analysis$version, "los-v4"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
@@ -3638,6 +3638,46 @@ htmltools::browsable(los_chart_grid(los_analysis$cdf_charts, c("RNA", "RXK", "RB
 ```{r}
 #| label: los-cdf-icb-cluster-grid
 htmltools::browsable(los_chart_grid(los_analysis$cdf_charts, c("QUA", "QHL", "BBCS")))
+```
+:::::
+
+## 6.3 Box plots
+
+Boxes show the middle 50% of valid stays (Q1-Q3), with the median inside and a diamond marking the mean. Whiskers end at the outermost values within 1.5 IQR of the box; individual outliers are omitted. Summary estimates use the disclosure-controlled cumulative distribution, including all valid stays. Both tabs share the same days axis.
+
+::::: panel-tabset
+### Trusts
+
+```{r}
+#| label: los-box-trusts
+htmltools::browsable(los_analysis$box_plots$Trusts)
+```
+
+### ICBs and BBCS
+
+```{r}
+#| label: los-box-icb-cluster
+htmltools::browsable(los_analysis$box_plots$ICBs_BBCS)
+```
+:::::
+
+## 6.4 Percentage by LOS band
+
+Percentage of pregnancies with valid LOS, showing individual days 0-10 and longer stays in bands. Percentages use disclosure-controlled band counts; NULL and invalid LOS are excluded from the percentage base.
+
+::::: panel-tabset
+### Trusts
+
+```{r}
+#| label: los-band-trust-grid
+htmltools::browsable(los_chart_grid(los_analysis$band_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3")))
+```
+
+### ICBs and BBCS
+
+```{r}
+#| label: los-band-icb-cluster-grid
+htmltools::browsable(los_chart_grid(los_analysis$band_charts, c("QUA", "QHL", "BBCS")))
 ```
 :::::
 

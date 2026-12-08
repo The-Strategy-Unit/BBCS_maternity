@@ -3592,30 +3592,52 @@ htmltools::browsable(demo_sankey_charts$delivery_pattern_profiles$ICB_Cluster$et
 
 # 6. Length of stay {#length-of-stay}
 
-Full days by birth provider; one count per pregnancy. Totals include NULL LOS; histograms exclude missing or invalid LOS. Counts follow the report's disclosure rules.
+Full days by birth provider; one count per pregnancy. Histograms show LOS days 0–10. Totals include all LOS values, including NULL; counts follow the report's disclosure rules.
 
 ```{r}
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v2"))
+if (!identical(los_analysis$version, "los-v3"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
 
+## 6.1 Histograms
+
 ::::: panel-tabset
-## Trusts
+### Trusts
 
 ```{r}
 #| label: los-trust-grid
 htmltools::browsable(los_chart_grid(los_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3")))
 ```
 
-## ICBs and BBCS
+### ICBs and BBCS
 
 ```{r}
 #| label: los-icb-cluster-grid
 htmltools::browsable(los_chart_grid(los_charts, c("QUA", "QHL", "BBCS")))
+```
+:::::
+
+## 6.2 Empirical cumulative distributions
+
+Percentage of pregnancies with valid LOS at or below each day, including stays over 10 days in the denominator. Curves use disclosure-controlled cumulative counts; the median guide marks the first day reaching 50%.
+
+::::: panel-tabset
+### Trusts
+
+```{r}
+#| label: los-cdf-trust-grid
+htmltools::browsable(los_chart_grid(los_analysis$cdf_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3")))
+```
+
+### ICBs and BBCS
+
+```{r}
+#| label: los-cdf-icb-cluster-grid
+htmltools::browsable(los_chart_grid(los_analysis$cdf_charts, c("QUA", "QHL", "BBCS")))
 ```
 :::::
 

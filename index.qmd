@@ -3663,7 +3663,7 @@ htmltools::browsable(los_analysis$box_plots$ICBs_BBCS)
 
 ## 6.4 Percentage by LOS band
 
-Percentage of pregnancies with valid LOS, showing individual days 0-10 and longer stays in bands. Percentages use disclosure-controlled band counts; NULL and invalid LOS are excluded from the percentage base.
+Percentage of pregnancies with valid LOS, using the same bands as section 6.5: individual days 0-6, then 7-13, 14-20, 21-27 and 28+ days. Percentages use disclosure-controlled band counts; NULL and invalid LOS are excluded from the percentage base.
 
 ::::: panel-tabset
 ### Trusts

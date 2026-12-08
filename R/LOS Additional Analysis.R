@@ -121,9 +121,11 @@ build_los_additional_analysis <- function(data) {
         lower = min(inside), upper = max(inside), p90 = percentile(0.9))
     }
 
-    band_labels <- c(as.character(0:10), "11-20", "21-30", "31+")
-    bands <- ifelse(values <= 10, as.character(values),
-      ifelse(values <= 20, "11-20", ifelse(values <= 30, "21-30", "31+")))
+    # Share the same bands and controlled counts between sections 6.4 and 6.5.
+    band_labels <- c(as.character(0:6), "7-13", "14-20", "21-27", "28+")
+    bands <- ifelse(values <= 6, as.character(values),
+      ifelse(values <= 13, "7-13", ifelse(values <= 20, "14-20",
+        ifelse(values <= 27, "21-27", "28+"))))
     band_counts <- dc_count(tabulate(match(bands, band_labels), nbins = length(band_labels)))
     # As in the demographic percentage charts, normalise protected cells.
     band_total <- sum(band_counts)
@@ -150,13 +152,8 @@ build_los_additional_analysis <- function(data) {
     band_panel <- histogram
     band_panel$children[[3]] <- band_chart
 
-    # Individual days in the first week, then non-overlapping weekly bands.
-    weekly_labels <- c(as.character(0:6), "7-13", "14-20", "21-27", "28+")
-    weekly_bands <- ifelse(values <= 6, as.character(values),
-      ifelse(values <= 13, "7-13", ifelse(values <= 20, "14-20",
-        ifelse(values <= 27, "21-27", "28+"))))
-    weekly_counts <- dc_count(tabulate(match(weekly_bands, weekly_labels),
-      nbins = length(weekly_labels)))
+    weekly_labels <- band_labels
+    weekly_counts <- band_counts
     # Equal-width category slots need a mapping for numeric LOS guide positions.
     # Interpolate within each band; the last band extends to the observed maximum.
     guide_position <- function(value) stats::approx(

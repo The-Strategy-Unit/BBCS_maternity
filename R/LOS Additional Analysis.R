@@ -24,14 +24,15 @@ build_los_additional_analysis <- function(data) {
   if (!any(in_scope))
     stop("No rows match the six BBCS birth-provider codes.")
 
-  # Display the first eleven full-day values; totals still include all LOS values.
-  days <- 0:10
+  # Use the full observed range, shared across organisations.
+  days <- seq.int(0, max(c(0, data$lo_s[in_scope & valid])))
   charts <- lapply(names(groups), function(code) {
     selected <- provider %in% groups[[code]]
     values <- data$lo_s[valid & selected]
     # Aggregate the original rows independently at each level, then apply the
     # report's existing disclosure rules. Do not sum rounded trust counts.
-    counts <- dc_count(tabulate(match(values, days), nbins = length(days)))
+    raw_counts <- tabulate(match(values, days), nbins = length(days))
+    counts <- dc_count(raw_counts)
     total <- dc_count(sum(selected))
     missing <- dc_count(sum(selected & is.na(data$lo_s)))
     invalid <- dc_count(sum(selected & !is.na(data$lo_s) & !valid))
@@ -64,9 +65,9 @@ build_los_additional_analysis <- function(data) {
           scales::comma(invalid, accuracy = 1), " pregnancies") else "")))
 
     # Protect cumulative counts and the valid-LOS denominator before calculating
-    # the empirical CDF. Include stays over 10 days in the denominator.
+    # the empirical CDF, retaining the full range of valid stays.
     denominator <- dc_count(length(values))
-    cumulative <- dc_count(vapply(days, function(day) sum(values <= day), numeric(1)))
+    cumulative <- dc_count(cumsum(raw_counts))
     proportion <- if (denominator > 0) cumulative / denominator else rep(NA_real_, length(days))
     median_day <- NA_real_
     if (length(values)) {
@@ -85,19 +86,19 @@ build_los_additional_analysis <- function(data) {
       height = 320) |>
       plotly::layout(showlegend = FALSE,
         xaxis = list(title = "LOS (full days)", type = "linear",
-          range = c(-0.5, 10), tickmode = "array", tickvals = days,
+          range = c(-0.5, max(days) + 0.5), tickmode = "array", tickvals = days,
           ticktext = as.character(days), tickangle = -90),
         yaxis = list(title = "Cumulative pregnancies (%)", range = c(0, 1.02),
           tickvals = seq(0, 1, 0.25), tickformat = ".0%"),
         shapes = c(list(list(type = "line", xref = "paper", x0 = 0, x1 = 1,
           y0 = 0.5, y1 = 0.5, line = list(color = "#777777", dash = "dot", width = 1))),
-          if (is.finite(median_day) && median_day <= 10) list(list(type = "line",
+          if (is.finite(median_day)) list(list(type = "line",
             x0 = median_day, x1 = median_day, yref = "paper", y0 = 0, y1 = 1,
             line = list(color = "#777777", dash = "dash", width = 1.5))) else list()),
         annotations = list(list(x = 0, y = 1.12, xref = "paper", yref = "paper",
           xanchor = "left", showarrow = FALSE,
           text = if (is.finite(median_day)) paste0("Median guide: ", median_day,
-            " days", if (median_day > 10) " (beyond displayed range)" else "") else "No recorded valid LOS")),
+            " days") else "No recorded valid LOS")),
         margin = list(l = 65, r = 15, t = 40, b = 55),
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
@@ -156,20 +157,45 @@ build_los_additional_analysis <- function(data) {
         ifelse(values <= 27, "21-27", "28+"))))
     weekly_counts <- dc_count(tabulate(match(weekly_bands, weekly_labels),
       nbins = length(weekly_labels)))
-    weekly_chart <- plotly::plot_ly(x = weekly_labels, y = weekly_counts, type = "bar",
+    # Equal-width category slots need a mapping for numeric LOS guide positions.
+    # Interpolate within each band; the last band extends to the observed maximum.
+    guide_position <- function(value) stats::approx(
+      x = c(0, 6.5, 13.5, 20.5, 27.5, max(28.5, max(days) + 0.5)),
+      y = c(0, 6.5, 7.5, 8.5, 9.5, 10.5), xout = value, rule = 2)$y
+    weekly_shapes <- weekly_annotations <- list()
+    if (length(values)) {
+      guide_values <- c(Mean = unname(summary["mean"]), Median = unname(summary["median"]))
+      guide_colours <- c("#D55E00", "#333333")
+      guide_heights <- c(1.23, 1.08)
+      for (i in seq_along(guide_values)) {
+        position <- guide_position(guide_values[i])
+        weekly_shapes[[i]] <- list(type = "line", xref = "x", x0 = position, x1 = position,
+          yref = "paper", y0 = 0, y1 = 1,
+          line = list(color = guide_colours[i], dash = if (i == 1) "dash" else "dot", width = 1.5))
+        weekly_annotations[[i]] <- list(x = position, y = guide_heights[i],
+          xref = "x", yref = "paper", showarrow = FALSE,
+          xanchor = if (position <= 5) "left" else "right", yanchor = "bottom",
+          text = paste0(names(guide_values)[i], ": ",
+            formatC(guide_values[i], format = "f", digits = 1), " days"),
+          font = list(color = guide_colours[i], size = 12))
+      }
+    }
+    weekly_chart <- plotly::plot_ly(x = seq_along(weekly_labels) - 1, y = weekly_counts, type = "bar",
       marker = list(color = "#005EB8", line = list(width = 0)),
       text = scales::comma(weekly_counts, accuracy = 1), textposition = "outside",
       textangle = -90, textfont = list(size = 12), cliponaxis = FALSE,
-      hovertemplate = "LOS: %{x} days<br>Pregnancies: %{y:,d}<extra></extra>",
-      height = 350) |>
+      customdata = weekly_labels,
+      hovertemplate = "LOS: %{customdata} days<br>Pregnancies: %{y:,d}<extra></extra>",
+      height = 400) |>
       plotly::layout(showlegend = FALSE, bargap = 0.15,
         uniformtext = list(minsize = 12, mode = "show"),
-        xaxis = list(title = "LOS band (days)", type = "category", categoryorder = "array",
-          categoryarray = weekly_labels, tickmode = "array", tickvals = weekly_labels,
+        xaxis = list(title = "LOS band (days)", type = "linear", range = c(-0.5, 10.5),
+          tickmode = "array", tickvals = seq_along(weekly_labels) - 1,
           ticktext = weekly_labels, tickangle = -90),
         yaxis = list(title = "Pregnancies", range = c(0, max(5, weekly_counts) * 1.35),
           tickformat = ",d"),
-        margin = list(l = 65, r = 15, t = 25, b = 75),
+        shapes = weekly_shapes, annotations = weekly_annotations,
+        margin = list(l = 65, r = 15, t = 85, b = 75),
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
     if (!length(values)) weekly_chart <- plotly::layout(weekly_chart, annotations = list(list(
@@ -221,7 +247,7 @@ build_los_additional_analysis <- function(data) {
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
-  list(version = "los-v5",
+  list(version = "los-v6",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
     cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
     band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),

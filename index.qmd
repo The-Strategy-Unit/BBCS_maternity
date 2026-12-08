@@ -3592,13 +3592,13 @@ htmltools::browsable(demo_sankey_charts$delivery_pattern_profiles$ICB_Cluster$et
 
 # 6. Length of stay {#length-of-stay}
 
-Full days by birth provider; one count per pregnancy. Histograms show LOS days 0–10. Totals include all LOS values, including NULL; counts follow the report's disclosure rules.
+Full days by birth provider; one count per pregnancy. All valid LOS values are included. Totals include NULL LOS; counts follow the report's disclosure rules.
 
 ```{r}
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v5"))
+if (!identical(los_analysis$version, "los-v6"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
@@ -3623,7 +3623,7 @@ htmltools::browsable(los_chart_grid(los_charts, c("QUA", "QHL", "BBCS")))
 
 ## 6.2 Empirical cumulative distributions
 
-Percentage of pregnancies with valid LOS at or below each day, including stays over 10 days in the denominator. Curves use disclosure-controlled cumulative counts; the median guide marks the first day reaching 50%.
+Percentage of pregnancies with valid LOS at or below each day, over the full observed range. Curves use disclosure-controlled cumulative counts; the median guide marks the first day reaching 50%.
 
 ::::: panel-tabset
 ### Trusts
@@ -3643,7 +3643,7 @@ htmltools::browsable(los_chart_grid(los_analysis$cdf_charts, c("QUA", "QHL", "BB
 
 ## 6.3 Box plots
 
-Boxes show the middle 50% of valid stays (Q1-Q3), with the median inside and a diamond marking the mean. Whiskers end at the outermost values within 1.5 IQR of the box; individual outliers are omitted. Summary estimates use the disclosure-controlled cumulative distribution, including all valid stays. Both tabs share the same days axis.
+Boxes show the middle 50% of valid stays (Q1-Q3), with the median inside and a diamond marking the mean. Whiskers end at the outermost values within 1.5 IQR of the box; individual outliers are omitted from view. All valid stays, including the full long tail, feed the disclosure-controlled summary estimates. Both tabs share the same days axis.
 
 ::::: panel-tabset
 ### Trusts
@@ -3683,7 +3683,7 @@ htmltools::browsable(los_chart_grid(los_analysis$band_charts, c("QUA", "QHL", "B
 
 ## 6.5 Counts by LOS band
 
-Individual days 0-6, then 7-13, 14-20, 21-27 and 28+ days. Weekly boundaries are adapted from [NHS England's intermediate-care LOS bands](https://www.england.nhs.uk/long-read/intermediate-care-data-collection-technical-guidance/), with the first week split into individual days and stays of 28 days or more combined; these are not prescribed maternity bands. Each pregnancy with valid LOS appears in one band. Counts follow the report's disclosure rules.
+Individual days 0-6, then 7-13, 14-20, 21-27 and 28+ days. Weekly boundaries are adapted from [NHS England's intermediate-care LOS bands](https://www.england.nhs.uk/long-read/intermediate-care-data-collection-technical-guidance/), with the first week split into individual days and stays of 28 days or more combined; these are not prescribed maternity bands. Each pregnancy with valid LOS appears in one band. Mean and median guides use the full disclosure-controlled distribution and are positioned within their corresponding bands. Counts follow the report's disclosure rules.
 
 ::::: panel-tabset
 ### Trusts

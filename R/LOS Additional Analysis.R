@@ -179,8 +179,9 @@ build_los_additional_analysis <- function(data) {
     }
     weekly_chart <- plotly::plot_ly(x = seq_along(weekly_labels) - 1, y = weekly_counts, type = "bar",
       marker = list(color = "#005EB8", line = list(width = 0)),
-      text = scales::comma(weekly_counts, accuracy = 1), textposition = "outside",
-      textangle = -90, textfont = list(size = 12), cliponaxis = FALSE,
+      text = paste0(if (band_total > 0) scales::percent(shares, accuracy = 0.1) else "n/a",
+        "<br>", scales::comma(weekly_counts, accuracy = 1)), textposition = "outside",
+      textangle = 0, textfont = list(size = 12), cliponaxis = FALSE,
       customdata = weekly_labels,
       hovertemplate = "LOS: %{customdata} days<br>Pregnancies: %{y:,d}<extra></extra>",
       height = 400) |>

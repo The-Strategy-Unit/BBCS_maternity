@@ -148,7 +148,36 @@ build_los_additional_analysis <- function(data) {
       xref = "paper", yref = "paper", showarrow = FALSE)))
     band_panel <- histogram
     band_panel$children[[3]] <- band_chart
-    list(histogram = histogram, cdf = cdf_panel, bands = band_panel,
+
+    # Individual days in the first week, then non-overlapping weekly bands.
+    weekly_labels <- c(as.character(0:6), "7-13", "14-20", "21-27", "28+")
+    weekly_bands <- ifelse(values <= 6, as.character(values),
+      ifelse(values <= 13, "7-13", ifelse(values <= 20, "14-20",
+        ifelse(values <= 27, "21-27", "28+"))))
+    weekly_counts <- dc_count(tabulate(match(weekly_bands, weekly_labels),
+      nbins = length(weekly_labels)))
+    weekly_chart <- plotly::plot_ly(x = weekly_labels, y = weekly_counts, type = "bar",
+      marker = list(color = "#005EB8", line = list(width = 0)),
+      text = scales::comma(weekly_counts, accuracy = 1), textposition = "outside",
+      textangle = -90, textfont = list(size = 12), cliponaxis = FALSE,
+      hovertemplate = "LOS: %{x} days<br>Pregnancies: %{y:,d}<extra></extra>",
+      height = 350) |>
+      plotly::layout(showlegend = FALSE, bargap = 0.15,
+        uniformtext = list(minsize = 12, mode = "show"),
+        xaxis = list(title = "LOS band (days)", type = "category", categoryorder = "array",
+          categoryarray = weekly_labels, tickmode = "array", tickvals = weekly_labels,
+          ticktext = weekly_labels, tickangle = -90),
+        yaxis = list(title = "Pregnancies", range = c(0, max(5, weekly_counts) * 1.35),
+          tickformat = ",d"),
+        margin = list(l = 65, r = 15, t = 25, b = 75),
+        font = list(family = "Arial", size = 13)) |>
+      plotly::config(displayModeBar = FALSE, responsive = TRUE)
+    if (!length(values)) weekly_chart <- plotly::layout(weekly_chart, annotations = list(list(
+      text = "No recorded valid LOS", x = 0.5, y = 0.5,
+      xref = "paper", yref = "paper", showarrow = FALSE)))
+    weekly_panel <- histogram
+    weekly_panel$children[[3]] <- weekly_chart
+    list(histogram = histogram, cdf = cdf_panel, bands = band_panel, weekly_counts = weekly_panel,
       summary = summary, total = total, missing = missing, invalid = invalid)
   })
   names(charts) <- names(groups)
@@ -192,10 +221,11 @@ build_los_additional_analysis <- function(data) {
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
-  list(version = "los-v4",
+  list(version = "los-v5",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
     cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
     band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),
+    weekly_count_charts = stats::setNames(lapply(charts, `[[`, "weekly_counts"), names(groups)),
     box_plots = list(Trusts = box_plot(names(trusts)),
       ICBs_BBCS = box_plot(c("QUA", "QHL", "BBCS"))))
 }

@@ -3598,7 +3598,7 @@ Full days by birth provider; one count per pregnancy. Histograms show LOS days 0
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v4"))
+if (!identical(los_analysis$version, "los-v5"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
@@ -3678,6 +3678,26 @@ htmltools::browsable(los_chart_grid(los_analysis$band_charts, c("RNA", "RXK", "R
 ```{r}
 #| label: los-band-icb-cluster-grid
 htmltools::browsable(los_chart_grid(los_analysis$band_charts, c("QUA", "QHL", "BBCS")))
+```
+:::::
+
+## 6.5 Counts by LOS band
+
+Individual days 0-6, then 7-13, 14-20, 21-27 and 28+ days. Weekly boundaries are adapted from [NHS England's intermediate-care LOS bands](https://www.england.nhs.uk/long-read/intermediate-care-data-collection-technical-guidance/), with the first week split into individual days and stays of 28 days or more combined; these are not prescribed maternity bands. Each pregnancy with valid LOS appears in one band. Counts follow the report's disclosure rules.
+
+::::: panel-tabset
+### Trusts
+
+```{r}
+#| label: los-weekly-count-trust-grid
+htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3")))
+```
+
+### ICBs and BBCS
+
+```{r}
+#| label: los-weekly-count-icb-cluster-grid
+htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("QUA", "QHL", "BBCS")))
 ```
 :::::
 

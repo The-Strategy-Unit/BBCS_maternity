@@ -219,10 +219,15 @@ build_los_additional_analysis <- function(data) {
     notes <- lapply(rows, function(i) list(x = 1.02, y = i, xref = "paper", yref = "y",
       xanchor = "left", align = "left", showarrow = FALSE,
       text = if (is.finite(stats[i, "median"])) paste0(
-        "Median: ", fmt(stats[i, "median"]), " | Mean: ", fmt(stats[i, "mean"]),
-        "<br>Q1-Q3: ", fmt(stats[i, "q1"]), "-", fmt(stats[i, "q3"]),
-        " | IQR: ", fmt(stats[i, "q3"] - stats[i, "q1"]),
-        "<br>90th percentile: ", fmt(stats[i, "p90"])) else "No recorded valid LOS"))
+        "Median: ", fmt(stats[i, "median"]), " days | Mean: ", fmt(stats[i, "mean"]), " days",
+        "<br>Box (25th-75th): ", fmt(stats[i, "q1"]), "-", fmt(stats[i, "q3"]),
+        " days | IQR: ", fmt(stats[i, "q3"] - stats[i, "q1"]), " days",
+        "<br>Whiskers: ", fmt(stats[i, "lower"]), "-", fmt(stats[i, "upper"]), " days",
+        "<br>90th percentile: ", fmt(stats[i, "p90"]), " days (not plotted)") else "No recorded valid LOS"))
+    plot_key <- list(x = 0, y = 1.12, xref = "paper", yref = "paper",
+      xanchor = "left", yanchor = "bottom", align = "left", showarrow = FALSE,
+      text = paste0("Box: 25th-75th percentiles (middle 50%) | Line inside box: median | Diamond: mean",
+        "<br>Whiskers: outermost stays within 1.5 &times; IQR of the box; individual outliers are not shown."))
     row_labels <- vapply(codes, function(code) paste0(
       gsub("\n", "<br>", stringr::str_wrap(labels[[code]], width = 29), fixed = TRUE),
       "<br>Total: ", scales::comma(charts[[code]]$total, accuracy = 1),
@@ -235,7 +240,7 @@ build_los_additional_analysis <- function(data) {
       upperfence = unname(stats[, "upper"]), boxpoints = FALSE,
       line = list(color = "#005EB8"), fillcolor = "rgba(0,94,184,0.18)",
       name = "Median and IQR", showlegend = FALSE,
-      height = 100 + 100 * length(codes)) |>
+      height = 170 + 100 * length(codes)) |>
       plotly::add_trace(type = "scatter", mode = "markers", inherit = FALSE,
         x = unname(stats[, "mean"]), y = rows, name = "Mean",
         marker = list(symbol = "diamond", size = 9, color = "#333333"),
@@ -245,12 +250,12 @@ build_los_additional_analysis <- function(data) {
         xaxis = list(title = "LOS (days)", range = c(-0.25, box_limit), zeroline = FALSE),
         yaxis = list(title = "", range = c(length(codes) + 0.6, 0.4),
           tickmode = "array", tickvals = rows, ticktext = row_labels, zeroline = FALSE),
-        annotations = notes, margin = list(l = 265, r = 280, t = 20, b = 65),
+        annotations = c(list(plot_key), notes), margin = list(l = 265, r = 370, t = 90, b = 65),
         legend = list(orientation = "h", x = 0, y = -0.12),
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
-  list(version = "los-v7",
+  list(version = "los-v8",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
     cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
     band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),

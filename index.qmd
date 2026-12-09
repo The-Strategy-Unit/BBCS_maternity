@@ -3598,7 +3598,7 @@ Full days by birth provider; one count per pregnancy. All valid LOS values are i
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v7"))
+if (!identical(los_analysis$version, "los-v8"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
@@ -3643,7 +3643,7 @@ htmltools::browsable(los_chart_grid(los_analysis$cdf_charts, c("QUA", "QHL", "BB
 
 ## 6.3 Box plots
 
-Boxes show the middle 50% of valid stays (Q1-Q3), with the median inside and a diamond marking the mean. Whiskers end at the outermost values within 1.5 IQR of the box; individual outliers are omitted from view. All valid stays, including the full long tail, feed the disclosure-controlled summary estimates. Both tabs share the same days axis.
+Boxes show the middle 50% of valid stays (Q1-Q3), with the median inside and a diamond marking the mean. Whiskers end at the outermost values within 1.5 IQR of the box; individual outliers are omitted from view. The 90th percentile is reported separately in the labels and is not a box edge or whisker endpoint. All valid stays, including the full long tail, feed the disclosure-controlled summary estimates. Both tabs share the same days axis.
 
 ::::: panel-tabset
 ### Trusts

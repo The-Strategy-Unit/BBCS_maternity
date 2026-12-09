@@ -3598,7 +3598,7 @@ Full days by birth provider; one count per pregnancy. All valid LOS values are i
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v8"))
+if (!identical(los_analysis$version, "los-v9"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
@@ -3698,6 +3698,58 @@ htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("RNA", "
 ```{r}
 #| label: los-weekly-count-icb-cluster-grid
 htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("QUA", "QHL", "BBCS"), columns = 2L))
+```
+:::::
+
+## 6.6 Length of stay and NULL recording {#los-recording}
+
+LOS categories are 0 days, 1 day, 2-6 days, 7+ days and NULL LOS. Each percentage uses **all pregnancies** for the organisation and period, including NULL LOS, as its denominator. Other invalid non-NULL LOS values, if present, are shown separately. Categories below 5% are included in a visible table beneath the pooled bars so small segments remain readable in screenshots.
+
+Organisations are grouped by birth provider, as in the rest of section 6. Black Country ICB combines RNA, RXK, RBK and RL4; Birmingham and Solihull ICB combines RRK and RQ3; BBCS combines all six trusts. ICB and cluster percentages are calculated from their combined pregnancy records, not averages of trust percentages. Counts and denominators follow the report's disclosure rules, so displayed percentages may not sum exactly to 100%.
+
+```{r}
+#| label: los-recording-scope
+htmltools::p(los_analysis$recording$scope_note)
+```
+
+::::: panel-tabset
+### Trusts: pooled
+
+```{r}
+#| label: los-recording-trust-pooled
+htmltools::browsable(los_analysis$recording$pooled_panels$Trusts)
+```
+
+### ICB/Cluster: pooled
+
+```{r}
+#| label: los-recording-icb-pooled
+htmltools::browsable(los_analysis$recording$pooled_panels$ICBs_BBCS)
+```
+
+### Trusts: yearly
+
+The dashed grey line shows NULL LOS. Each card includes the annual pregnancy totals and all category percentages for use in screenshots.
+
+```{r}
+#| label: los-recording-trust-yearly
+htmltools::browsable(los_analysis$recording$trend_panels$Trusts)
+```
+
+### ICB/Cluster: yearly
+
+Annual views use the birth financial year.
+
+```{r}
+#| label: los-recording-icb-yearly
+htmltools::browsable(los_analysis$recording$trend_panels$ICBs_BBCS)
+```
+
+### % NULL table
+
+```{r}
+#| label: los-recording-null-table
+htmltools::browsable(los_analysis$recording$null_table)
 ```
 :::::
 

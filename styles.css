@@ -424,3 +424,21 @@ a { color: var(--su-blue); }
   line-height: 1.3;
 }
 .los-count-panel .los-count-summary { margin: 0 0 0.25rem; }
+
+/* Section 6.6: shared category keys and screenshot-readable annual values. */
+.los-recording-panel { background: white; padding: 1rem; min-width: 0; }
+.los-recording-key { margin: 0.5rem 0 1rem; }
+.los-trend-card { border: 1px solid #ddd; padding: 0.75rem; }
+.cell-output-display .los-trend-card .los-trend-total { font-size: 12px !important; color: #555; }
+.los-recording-table { width: 100%; border-collapse: collapse; font: 14.6667px/1.4 Arial, sans-serif; }
+.los-recording-table caption { caption-side: top; color: #555; text-align: left; padding: 0.5rem 0; }
+.los-recording-table th, .los-recording-table td { padding: 0.6rem 0.8rem; text-align: right; border-bottom: 1px solid #ddd; }
+.los-recording-table th:first-child { text-align: left; }
+.los-recording-table tbody th { font-weight: normal; }
+.los-recording-table thead { background: #f0f0f0; }
+.los-recording-table .los-group-start { border-top: 2px solid #999; }
+.los-trend-values { font-size: 12px; margin: 0; }
+.los-trend-values th, .los-trend-values td { padding: 0.2rem 0.4rem; }
+.los-trend-values .demo-ribbon-swatch { width: 12px; height: 8px; margin-right: 6px; }
+.los-trend-values thead { border-bottom: 1px solid #bbb; }
+.los-trend-values .los-null-row > * { font-weight: bold; }

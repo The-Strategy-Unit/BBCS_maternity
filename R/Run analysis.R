@@ -84,10 +84,12 @@ run_maternity_project <- function(refresh_data = FALSE) {
   if (length(missing_outputs))
     stop("Analysis did not create required output: ", paste(missing_outputs, collapse = ", "))
   los_check <- read_report_rds(".los_additional_analysis.rds", run_id)
-  if (!identical(los_check$version, "los-v8") || length(los_check$charts) != 9L ||
+  if (!identical(los_check$version, "los-v9") || length(los_check$charts) != 9L ||
       length(los_check$cdf_charts) != 9L || length(los_check$band_charts) != 9L ||
-      length(los_check$box_plots) != 2L || length(los_check$weekly_count_charts) != 9L)
-    stop("LOS preparation did not create all five chart subsections.")
+      length(los_check$box_plots) != 2L || length(los_check$weekly_count_charts) != 9L ||
+      length(los_check$recording$pooled_panels) != 2L || length(los_check$recording$trend_panels) != 2L ||
+      is.null(los_check$recording$null_table))
+    stop("LOS preparation did not create all six chart subsections.")
 
   # 3. MARK THE SAVED ANALYSIS READY -------------------------------------
   # save_report_rds attaches run metadata during the original write.

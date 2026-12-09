@@ -1,11 +1,12 @@
 # LOS ADDITIONAL ANALYSIS -------------------------------------------------
 # Called by R/Run analysis.R. All LOS preparation and charts live here.
 # lo_s is supplied in full days (including zero); each row is one pregnancy.
-# Group by birth provider, not resident ICB. Pool all supplied years.
+# Group by birth provider, not resident ICB. Sections 6.1-6.5 pool all supplied
+# years; section 6.6 also reports the three financial years in birth_yr.
 
 build_los_additional_analysis <- function(data) {
   source("R/disclosure.R", local = TRUE)
-  stopifnot(all(c("birth_provider", "lo_s") %in% names(data)))
+  stopifnot(all(c("birth_provider", "lo_s", "birth_yr") %in% names(data)))
   if (!is.numeric(data$lo_s)) stop("lo_s must contain numeric full days.")
 
   trusts <- c(RNA = "The Dudley Group", RXK = "Sandwell and West Birmingham",
@@ -255,13 +256,154 @@ build_los_additional_analysis <- function(data) {
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
-  list(version = "los-v8",
+  list(version = "los-v9",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
     cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
     band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),
     weekly_count_charts = stats::setNames(lapply(charts, `[[`, "weekly_counts"), names(groups)),
     box_plots = list(Trusts = box_plot(names(trusts)),
-      ICBs_BBCS = box_plot(c("QUA", "QHL", "BBCS"))))
+      ICBs_BBCS = box_plot(c("QUA", "QHL", "BBCS"))),
+    recording = build_los_recording_analysis(data, groups, labels))
+}
+
+build_los_recording_analysis <- function(data, groups, labels) {
+  source("R/disclosure.R", local = TRUE)
+  stopifnot(all(c("birth_provider", "lo_s", "birth_yr") %in% names(data)))
+  provider <- substr(toupper(trimws(as.character(data$birth_provider))), 1, 3)
+  fy <- trimws(as.character(data$birth_yr))
+  in_scope <- provider %in% groups[["BBCS"]]
+  years <- sort(unique(fy[in_scope]))
+  valid <- is.finite(data$lo_s) & data$lo_s >= 0 & data$lo_s == floor(data$lo_s)
+  category <- rep("Other invalid LOS", nrow(data))
+  category[is.na(data$lo_s)] <- "NULL LOS"
+  category[valid & data$lo_s == 0] <- "0 days"
+  category[valid & data$lo_s == 1] <- "1 day"
+  category[valid & data$lo_s >= 2 & data$lo_s <= 6] <- "2-6 days"
+  category[valid & data$lo_s >= 7] <- "7+ days"
+  bands <- c("0 days", "1 day", "2-6 days", "7+ days", "NULL LOS")
+  if (any(in_scope & category == "Other invalid LOS")) bands <- c(bands, "Other invalid LOS")
+  colours <- c("0 days" = "#A6CEE3", "1 day" = "#005EB8", "2-6 days" = "#003087",
+    "7+ days" = "#6F2C91", "NULL LOS" = "#959595", "Other invalid LOS" = "#ED8B00")
+  aggregate_group <- function(code, year = NULL) {
+    selected <- provider %in% groups[[code]]
+    if (!is.null(year)) selected <- selected & fy %in% year
+    # Aggregate pregnancy records independently at trust, ICB and cluster level.
+    # NULL and other invalid LOS remain in the all-pregnancy denominator.
+    counts <- dc_count(tabulate(match(category[selected], bands), nbins = length(bands)))
+    total <- dc_count(sum(selected))
+    data.frame(Code = code, FY = if (is.null(year)) "Pooled" else year,
+      Band = bands, N = counts, Total = total, Share = dc_divide(counts, total))
+  }
+  pooled <- do.call(rbind, lapply(names(groups), aggregate_group))
+  annual <- do.call(rbind, lapply(names(groups), function(code)
+    do.call(rbind, lapply(years, function(year) aggregate_group(code, year)))))
+  scope_note <- paste0("Pooled bars include all supplied years. Annual views use the birth financial year for ",
+    paste(years, collapse = ", "), ".")
+  percent <- function(x) ifelse(is.finite(x), scales::percent(x, accuracy = 0.1), "N/A")
+  key <- function() htmltools::div(class = "demo-ribbon-key los-recording-key",
+    lapply(bands, function(band) htmltools::span(class = "demo-ribbon-key-item",
+      htmltools::span(class = "demo-ribbon-swatch", style = paste0("background:", colours[[band]], ";")), band)))
+  composition_table <- function(d, codes) htmltools::tags$table(class = "los-recording-table",
+    htmltools::tags$caption("LOS categories as a percentage of all pregnancies"),
+    htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th("Organisation"),
+      lapply(bands, htmltools::tags$th))),
+    htmltools::tags$tbody(lapply(codes, function(code) {
+      row <- d[d$Code == code, ]; row <- row[match(bands, row$Band), ]
+      htmltools::tags$tr(htmltools::tags$th(scope = "row", labels[[code]]),
+        lapply(percent(row$Share), htmltools::tags$td))
+    })))
+  pooled_chart <- function(codes) {
+    totals <- vapply(codes, function(code) pooled$Total[pooled$Code == code][1], numeric(1))
+    tick_labels <- paste0(unname(labels[codes]), "<br>Total pregnancies: ",
+      scales::comma(totals, accuracy = 1))
+    d <- pooled[pooled$Code %in% codes, ]
+    # Do not renormalise the independently protected category counts: all
+    # percentages, including NULL, use the same protected pregnancy total.
+    stack_max <- max(c(1, tapply(d$Share, d$Code, sum)), na.rm = TRUE)
+    chart <- plotly::plot_ly(height = if (length(codes) == 6L) 430 else 270)
+    for (band in bands) {
+      part <- d[d$Band == band, ]; part <- part[match(codes, part$Code), ]
+      chart <- plotly::add_bars(chart, x = part$Share, y = seq_along(codes),
+        orientation = "h", name = band,
+        marker = list(color = colours[[band]], line = list(color = "white", width = 1)),
+        text = ifelse(is.finite(part$Share) & part$Share >= 0.05, percent(part$Share), ""),
+        textposition = "inside", insidetextanchor = "middle",
+        textfont = list(color = if (band %in% c("0 days", "NULL LOS", "Other invalid LOS")) "#222222" else "white", size = 14),
+        customdata = part$N,
+        hovertemplate = paste0(band, ": %{x:.1%}<br>Pregnancies: %{customdata:,d}<extra></extra>"))
+    }
+    chart <- chart |> plotly::layout(barmode = "stack", bargap = 0.38, showlegend = FALSE,
+      xaxis = list(title = "Pregnancies (%)", range = c(0, ceiling(stack_max * 20) / 20),
+        tickformat = ".0%", dtick = 0.2),
+      yaxis = list(title = "", tickmode = "array", tickvals = seq_along(codes),
+        ticktext = tick_labels, range = c(length(codes) + 0.6, 0.4)),
+      margin = list(l = 285, r = 25, t = 12, b = 55),
+      font = list(family = "Arial", size = 14)) |>
+      plotly::config(displayModeBar = FALSE, responsive = TRUE)
+    # Small/absent segments still need visible values for screenshots.
+    needs_table <- any(!is.finite(d$Share) | (d$Share > 0 & d$Share < 0.05))
+    htmltools::div(class = "demo-sankey-panel los-recording-panel",
+      htmltools::tags$h5(if (length(codes) == 6L) "Trusts - pooled LOS composition" else "ICBs and cluster - pooled LOS composition"),
+      key(), chart,
+      if (needs_table) composition_table(d, codes),
+      if (any(totals == 0)) htmltools::p(class = "chart-grid-note", "N/A: no pregnancies recorded for the organisation."))
+  }
+  # All small multiples use the same axis and keep gaps for absent FY data.
+  trend_limit <- max(c(0.5, annual$Share), na.rm = TRUE)
+  trend_limit <- min(1, ceiling((trend_limit + 0.025) * 10) / 10)
+  if (any(annual$Share > 1, na.rm = TRUE)) trend_limit <- max(annual$Share, na.rm = TRUE) * 1.05
+  trend_card <- function(code) {
+    chart <- plotly::plot_ly(height = 210)
+    for (band in bands) {
+      part <- annual[annual$Code == code & annual$Band == band, ]; part <- part[match(years, part$FY), ]
+      chart <- plotly::add_trace(chart, x = years, y = part$Share, type = "scatter",
+        mode = "lines+markers", name = band, connectgaps = FALSE,
+        line = list(color = colours[[band]], width = if (band == "NULL LOS") 3 else 2,
+          dash = if (band == "NULL LOS") "dash" else "solid"),
+        marker = list(color = colours[[band]], size = 6,
+          symbol = if (band == "NULL LOS") "square" else "circle"),
+        hovertemplate = paste0(band, ": %{y:.1%}<extra></extra>"))
+    }
+    chart <- chart |> plotly::layout(showlegend = FALSE,
+      xaxis = list(title = "", type = "category", categoryorder = "array", categoryarray = years,
+        range = c(-0.2, length(years) - 0.8)),
+      yaxis = list(title = "Pregnancies (%)", range = c(0, trend_limit), tickformat = ".0%", dtick = 0.1),
+      margin = list(l = 62, r = 28, t = 20, b = 35), font = list(family = "Arial", size = 13)) |>
+      plotly::config(displayModeBar = FALSE, responsive = TRUE)
+    totals <- annual[annual$Code == code & annual$Band == "NULL LOS", ]
+    totals <- totals[match(years, totals$FY), ]
+    values_table <- htmltools::tags$table(class = "los-recording-table los-trend-values",
+      htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th("LOS"), lapply(years, htmltools::tags$th))),
+      htmltools::tags$tbody(lapply(bands, function(band) {
+        part <- annual[annual$Code == code & annual$Band == band, ]; part <- part[match(years, part$FY), ]
+        htmltools::tags$tr(class = if (band == "NULL LOS") "los-null-row" else "",
+          htmltools::tags$th(scope = "row", htmltools::span(class = "demo-ribbon-swatch",
+            style = paste0("background:", colours[[band]], ";")), band),
+          lapply(percent(part$Share), htmltools::tags$td))
+      })))
+    htmltools::div(class = "demo-sankey-panel los-trend-card", htmltools::tags$h5(labels[[code]]),
+      htmltools::p(class = "los-trend-total", paste0("All pregnancies - ",
+        paste(paste0(totals$FY, ": ", scales::comma(totals$Total, accuracy = 1)), collapse = ", "))),
+      chart, values_table)
+  }
+  trusts <- groups[["BBCS"]]
+  trend_grid <- function(codes) htmltools::div(class = "los-recording-panel", key(),
+    htmltools::div(class = "demo-sankey-grid los-trend-grid",
+      style = "grid-template-columns: repeat(2, minmax(0, 1fr));", lapply(codes, trend_card)))
+  null_table <- htmltools::tags$table(class = "los-recording-table los-null-table",
+    htmltools::tags$caption("NULL LOS pregnancies / all pregnancies in the organisation and financial year (%)"),
+    htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th("Organisation"), lapply(years, htmltools::tags$th))),
+    htmltools::tags$tbody(lapply(names(groups), function(code) {
+      part <- annual[annual$Code == code & annual$Band == "NULL LOS", ]; part <- part[match(years, part$FY), ]
+      htmltools::tags$tr(class = if (code %in% c("QUA", "BBCS")) "los-group-start" else "",
+        htmltools::tags$th(scope = "row", labels[[code]]), lapply(percent(part$Share), htmltools::tags$td))
+    })))
+  list(years = years, bands = bands, pooled_data = pooled, annual_data = annual,
+    scope_note = scope_note,
+    pooled_panels = list(Trusts = pooled_chart(trusts), ICBs_BBCS = pooled_chart(c("QUA", "QHL", "BBCS"))),
+    trend_panels = list(Trusts = trend_grid(trusts), ICBs_BBCS = trend_grid(c("QUA", "QHL", "BBCS"))),
+    null_table = htmltools::div(class = "los-recording-panel", null_table,
+      htmltools::p(class = "chart-grid-note", "N/A means no pregnancies recorded for that organisation and financial year.")))
 }
 
 los_chart_grid <- function(charts, codes, columns = 2L) {

@@ -3598,7 +3598,7 @@ Full days by birth provider; one count per pregnancy. All valid LOS values are i
 #| label: los-load
 source("R/LOS Additional Analysis.R")
 los_analysis <- read_report_rds(".los_additional_analysis.rds", report_run$run_id)
-if (!identical(los_analysis$version, "los-v6"))
+if (!identical(los_analysis$version, "los-v7"))
   stop("Run R/Run analysis.R to prepare the updated LOS charts.")
 los_charts <- los_analysis$charts
 ```
@@ -3690,14 +3690,14 @@ Individual days 0-6, then 7-13, 14-20, 21-27 and 28+ days. Weekly boundaries are
 
 ```{r}
 #| label: los-weekly-count-trust-grid
-htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3")))
+htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("RNA", "RXK", "RBK", "RL4", "RRK", "RQ3"), columns = 3L))
 ```
 
 ### ICBs and BBCS
 
 ```{r}
 #| label: los-weekly-count-icb-cluster-grid
-htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("QUA", "QHL", "BBCS")))
+htmltools::browsable(los_chart_grid(los_analysis$weekly_count_charts, c("QUA", "QHL", "BBCS"), columns = 3L))
 ```
 :::::
 

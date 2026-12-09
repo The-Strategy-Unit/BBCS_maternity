@@ -159,22 +159,15 @@ build_los_additional_analysis <- function(data) {
     guide_position <- function(value) stats::approx(
       x = c(0, 6.5, 13.5, 20.5, 27.5, max(28.5, max(days) + 0.5)),
       y = c(0, 6.5, 7.5, 8.5, 9.5, 10.5), xout = value, rule = 2)$y
-    weekly_shapes <- weekly_annotations <- list()
+    weekly_shapes <- list()
+    guide_colours <- c(Mean = "#D55E00", Median = "#333333")
     if (length(values)) {
       guide_values <- c(Mean = unname(summary["mean"]), Median = unname(summary["median"]))
-      guide_colours <- c("#D55E00", "#333333")
-      guide_heights <- c(1.23, 1.08)
       for (i in seq_along(guide_values)) {
         position <- guide_position(guide_values[i])
         weekly_shapes[[i]] <- list(type = "line", xref = "x", x0 = position, x1 = position,
           yref = "paper", y0 = 0, y1 = 1,
-          line = list(color = guide_colours[i], dash = if (i == 1) "dash" else "dot", width = 1.5))
-        weekly_annotations[[i]] <- list(x = position, y = guide_heights[i],
-          xref = "x", yref = "paper", showarrow = FALSE,
-          xanchor = if (position <= 5) "left" else "right", yanchor = "bottom",
-          text = paste0(names(guide_values)[i], ": ",
-            formatC(guide_values[i], format = "f", digits = 1), " days"),
-          font = list(color = guide_colours[i], size = 12))
+          line = list(color = unname(guide_colours[i]), dash = if (i == 1) "dash" else "dot", width = 1.5))
       }
     }
     weekly_chart <- plotly::plot_ly(x = seq_along(weekly_labels) - 1, y = weekly_counts, type = "bar",
@@ -184,7 +177,7 @@ build_los_additional_analysis <- function(data) {
       textangle = 0, textfont = list(size = 12), cliponaxis = FALSE,
       customdata = weekly_labels,
       hovertemplate = "LOS: %{customdata} days<br>Pregnancies: %{y:,d}<extra></extra>",
-      height = 400) |>
+      height = 280) |>
       plotly::layout(showlegend = FALSE, bargap = 0.15,
         uniformtext = list(minsize = 12, mode = "show"),
         xaxis = list(title = "LOS band (days)", type = "linear", range = c(-0.5, 10.5),
@@ -192,15 +185,27 @@ build_los_additional_analysis <- function(data) {
           ticktext = weekly_labels, tickangle = -90),
         yaxis = list(title = "Pregnancies", range = c(0, max(5, weekly_counts) * 1.35),
           tickformat = ",d"),
-        shapes = weekly_shapes, annotations = weekly_annotations,
-        margin = list(l = 65, r = 15, t = 85, b = 75),
+        shapes = weekly_shapes,
+        margin = list(l = 55, r = 10, t = 15, b = 65),
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
     if (!length(values)) weekly_chart <- plotly::layout(weekly_chart, annotations = list(list(
       text = "No recorded valid LOS", x = 0.5, y = 0.5,
       xref = "paper", yref = "paper", showarrow = FALSE)))
-    weekly_panel <- histogram
-    weekly_panel$children[[3]] <- weekly_chart
+    format_days <- function(value) if (is.finite(value))
+      paste0(formatC(value, format = "f", digits = 1), " days") else "n/a"
+    weekly_panel <- htmltools::div(class = "demo-sankey-panel los-count-panel",
+      htmltools::tags$h5(labels[[code]]),
+      htmltools::p(class = "chart-total los-count-summary",
+        paste0("Total pregnancies: ", scales::comma(total, accuracy = 1), ", "),
+        htmltools::span(.noWS = "outside", style = paste0("color: ", guide_colours[["Mean"]], ";"),
+          paste0("Mean: ", format_days(summary["mean"]))), ", ",
+        htmltools::span(.noWS = "outside", style = paste0("color: ", guide_colours[["Median"]], ";"),
+          paste0("Median: ", format_days(summary["median"]))),
+        paste0(", NULL LOS: ", scales::comma(missing, accuracy = 1)),
+        if (invalid > 0) paste0(", Other invalid LOS: ",
+          scales::comma(invalid, accuracy = 1)) else ""),
+      weekly_chart)
     list(histogram = histogram, cdf = cdf_panel, bands = band_panel, weekly_counts = weekly_panel,
       summary = summary, total = total, missing = missing, invalid = invalid)
   })
@@ -245,7 +250,7 @@ build_los_additional_analysis <- function(data) {
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
-  list(version = "los-v6",
+  list(version = "los-v7",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
     cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
     band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),
@@ -254,9 +259,9 @@ build_los_additional_analysis <- function(data) {
       ICBs_BBCS = box_plot(c("QUA", "QHL", "BBCS"))))
 }
 
-los_chart_grid <- function(charts, codes) {
+los_chart_grid <- function(charts, codes, columns = 2L) {
   htmltools::div(class = "demo-sankey-grid los-grid",
-    style = "grid-template-columns: repeat(2, minmax(0, 1fr));",
+    style = sprintf("grid-template-columns: repeat(%d, minmax(0, 1fr));", columns),
     unname(charts[codes]))
 }
 

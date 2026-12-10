@@ -442,3 +442,25 @@ a { color: var(--su-blue); }
 .los-trend-values .demo-ribbon-swatch { width: 12px; height: 8px; margin-right: 6px; }
 .los-trend-values thead { border-bottom: 1px solid #bbb; }
 .los-trend-values .los-null-row > * { font-weight: bold; }
+.los-pooled-pair, .los-trend-pair { display: grid; gap: 1rem; align-items: center; }
+.los-pooled-pair { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+.los-trend-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.los-pair-chart, .los-pair-table { min-width: 0; }
+.los-trend-card { padding: 0.5rem; }
+.los-trend-card > h5 { margin: 0 0 0.2rem; }
+.los-trend-card .los-trend-total { margin: 0 0 0.25rem; }
+.los-trend-values th, .los-trend-values td { padding: 0.2rem; white-space: nowrap; }
+.los-pooled-values { table-layout: fixed; font-size: 12px; }
+.los-pooled-values th, .los-pooled-values td { padding: 0.45rem 0.2rem; }
+.los-pooled-values th:first-child { width: 35%; }
+.los-null-heatmap td { font-weight: bold; border: 2px solid white; }
+.los-null-heatmap .los-group-start td { border-top: 3px solid #999; }
+.los-heat-na { background: #eee; color: #555; }
+.los-heat-key { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.los-heat-gradient { display: inline-block; width: 180px; height: 16px; background: linear-gradient(to right, #EFF6FC, #005EB8); }
+@media (max-width: 1100px) {
+  .los-trend-grid { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 700px) {
+  .los-pooled-pair, .los-trend-pair { grid-template-columns: 1fr; }
+}

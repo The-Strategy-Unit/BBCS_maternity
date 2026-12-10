@@ -256,7 +256,7 @@ build_los_additional_analysis <- function(data) {
         font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
   }
-  list(version = "los-v9",
+  list(version = "los-v10",
     charts = stats::setNames(lapply(charts, `[[`, "histogram"), names(groups)),
     cdf_charts = stats::setNames(lapply(charts, `[[`, "cdf"), names(groups)),
     band_charts = stats::setNames(lapply(charts, `[[`, "bands"), names(groups)),
@@ -268,6 +268,7 @@ build_los_additional_analysis <- function(data) {
 
 build_los_recording_analysis <- function(data, groups, labels) {
   source("R/disclosure.R", local = TRUE)
+  source("R/report_colours.R", local = TRUE)
   stopifnot(all(c("birth_provider", "lo_s", "birth_yr") %in% names(data)))
   provider <- substr(toupper(trimws(as.character(data$birth_provider))), 1, 3)
   fy <- trimws(as.character(data$birth_yr))
@@ -303,10 +304,10 @@ build_los_recording_analysis <- function(data, groups, labels) {
   key <- function() htmltools::div(class = "demo-ribbon-key los-recording-key",
     lapply(bands, function(band) htmltools::span(class = "demo-ribbon-key-item",
       htmltools::span(class = "demo-ribbon-swatch", style = paste0("background:", colours[[band]], ";")), band)))
-  composition_table <- function(d, codes) htmltools::tags$table(class = "los-recording-table",
-    htmltools::tags$caption("LOS categories as a percentage of all pregnancies"),
+  composition_table <- function(d, codes) htmltools::tags$table(class = "los-recording-table los-pooled-values",
+    htmltools::tags$caption("Pregnancies (%) by LOS (days)"),
     htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th("Organisation"),
-      lapply(bands, htmltools::tags$th))),
+      lapply(sub(" days?$", "", sub(" LOS$", "", bands)), htmltools::tags$th))),
     htmltools::tags$tbody(lapply(codes, function(code) {
       row <- d[d$Code == code, ]; row <- row[match(bands, row$Band), ]
       htmltools::tags$tr(htmltools::tags$th(scope = "row", labels[[code]]),
@@ -326,13 +327,25 @@ build_los_recording_analysis <- function(data, groups, labels) {
       chart <- plotly::add_bars(chart, x = part$Share, y = seq_along(codes),
         orientation = "h", name = band,
         marker = list(color = colours[[band]], line = list(color = "white", width = 1)),
-        text = ifelse(is.finite(part$Share) & part$Share >= 0.05, percent(part$Share), ""),
-        textposition = "inside", insidetextanchor = "middle",
-        textfont = list(color = if (band %in% c("0 days", "NULL LOS", "Other invalid LOS")) "#222222" else "white", size = 14),
+        textposition = "none", cliponaxis = FALSE,
         customdata = part$N,
         hovertemplate = paste0(band, ": %{x:.1%}<br>Pregnancies: %{customdata:,d}<extra></extra>"))
     }
-    chart <- chart |> plotly::layout(barmode = "stack", bargap = 0.38, showlegend = FALSE,
+    # Use the demographic stacked bars' staggered leaders, keeping every
+    # nonzero segment labelled even when it is too narrow to contain text.
+    annotations <- unlist(lapply(seq_along(codes), function(i) {
+      shares <- d$Share[d$Code == codes[i]]
+      notes <- stacked_share_annotations(rep(codes[i], length(shares)), shares, outside = TRUE)
+      shown <- shares[is.finite(shares) & shares > 0]
+      lapply(seq_along(notes), function(j) {
+        notes[[j]]$y <- i
+        notes[[j]]$ay <- sign(notes[[j]]$ay) * 20
+        notes[[j]]$text <- if (shown[j] < 0.001) "&lt;0.1%" else percent(shown[j])
+        notes[[j]]
+      })
+    }), recursive = FALSE)
+    chart <- chart |> plotly::layout(barmode = "stack", bargap = 0.7, showlegend = FALSE,
+      annotations = annotations, meta = list(stacked_share_labels = TRUE),
       xaxis = list(title = "Pregnancies (%)", range = c(0, ceiling(stack_max * 20) / 20),
         tickformat = ".0%", dtick = 0.2),
       yaxis = list(title = "", tickmode = "array", tickvals = seq_along(codes),
@@ -340,12 +353,11 @@ build_los_recording_analysis <- function(data, groups, labels) {
       margin = list(l = 285, r = 25, t = 12, b = 55),
       font = list(family = "Arial", size = 14)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
-    # Small/absent segments still need visible values for screenshots.
-    needs_table <- any(!is.finite(d$Share) | (d$Share > 0 & d$Share < 0.05))
     htmltools::div(class = "demo-sankey-panel los-recording-panel",
       htmltools::tags$h5(if (length(codes) == 6L) "Trusts - pooled LOS composition" else "ICBs and cluster - pooled LOS composition"),
-      key(), chart,
-      if (needs_table) composition_table(d, codes),
+      key(), htmltools::div(class = "los-pooled-pair",
+        htmltools::div(class = "los-pair-chart", chart),
+        htmltools::div(class = "los-pair-table", composition_table(d, codes))),
       if (any(totals == 0)) htmltools::p(class = "chart-grid-note", "N/A: no pregnancies recorded for the organisation."))
   }
   # All small multiples use the same axis and keep gaps for absent FY data.
@@ -353,7 +365,7 @@ build_los_recording_analysis <- function(data, groups, labels) {
   trend_limit <- min(1, ceiling((trend_limit + 0.025) * 10) / 10)
   if (any(annual$Share > 1, na.rm = TRUE)) trend_limit <- max(annual$Share, na.rm = TRUE) * 1.05
   trend_card <- function(code) {
-    chart <- plotly::plot_ly(height = 210)
+    chart <- plotly::plot_ly(height = 150)
     for (band in bands) {
       part <- annual[annual$Code == code & annual$Band == band, ]; part <- part[match(years, part$FY), ]
       chart <- plotly::add_trace(chart, x = years, y = part$Share, type = "scatter",
@@ -367,8 +379,8 @@ build_los_recording_analysis <- function(data, groups, labels) {
     chart <- chart |> plotly::layout(showlegend = FALSE,
       xaxis = list(title = "", type = "category", categoryorder = "array", categoryarray = years,
         range = c(-0.2, length(years) - 0.8)),
-      yaxis = list(title = "Pregnancies (%)", range = c(0, trend_limit), tickformat = ".0%", dtick = 0.1),
-      margin = list(l = 62, r = 28, t = 20, b = 35), font = list(family = "Arial", size = 13)) |>
+      yaxis = list(title = "Pregnancies (%)", range = c(0, trend_limit), tickformat = ".0%", dtick = 0.2),
+      margin = list(l = 58, r = 12, t = 8, b = 28), font = list(family = "Arial", size = 13)) |>
       plotly::config(displayModeBar = FALSE, responsive = TRUE)
     totals <- annual[annual$Code == code & annual$Band == "NULL LOS", ]
     totals <- totals[match(years, totals$FY), ]
@@ -384,26 +396,43 @@ build_los_recording_analysis <- function(data, groups, labels) {
     htmltools::div(class = "demo-sankey-panel los-trend-card", htmltools::tags$h5(labels[[code]]),
       htmltools::p(class = "los-trend-total", paste0("All pregnancies - ",
         paste(paste0(totals$FY, ": ", scales::comma(totals$Total, accuracy = 1)), collapse = ", "))),
-      chart, values_table)
+      htmltools::div(class = "los-trend-pair",
+        htmltools::div(class = "los-pair-chart", chart),
+        htmltools::div(class = "los-pair-table", values_table)))
   }
   trusts <- groups[["BBCS"]]
   trend_grid <- function(codes) htmltools::div(class = "los-recording-panel", key(),
     htmltools::div(class = "demo-sankey-grid los-trend-grid",
       style = "grid-template-columns: repeat(2, minmax(0, 1fr));", lapply(codes, trend_card)))
-  null_table <- htmltools::tags$table(class = "los-recording-table los-null-table",
+  null_shares <- annual$Share[annual$Band == "NULL LOS"]
+  heat_max <- max(0.05, ceiling(max(c(0, null_shares), na.rm = TRUE) * 20) / 20)
+  heat_palette <- grDevices::colorRamp(c("#EFF6FC", "#005EB8"))
+  heat_cell <- function(value) {
+    if (!is.finite(value)) return(htmltools::tags$td(class = "los-heat-na", "N/A"))
+    rgb <- as.numeric(heat_palette(value / heat_max)) / 255
+    linear <- ifelse(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055)^2.4)
+    luminance <- sum(linear * c(0.2126, 0.7152, 0.0722))
+    background <- grDevices::rgb(rgb[1], rgb[2], rgb[3])
+    foreground <- if (luminance > 0.179) "#000000" else "#FFFFFF"
+    htmltools::tags$td(style = paste0("background:", background, ";color:", foreground, ";"), percent(value))
+  }
+  null_table <- htmltools::tags$table(class = "los-recording-table los-null-table los-null-heatmap",
     htmltools::tags$caption("NULL LOS pregnancies / all pregnancies in the organisation and financial year (%)"),
     htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th("Organisation"), lapply(years, htmltools::tags$th))),
     htmltools::tags$tbody(lapply(names(groups), function(code) {
       part <- annual[annual$Code == code & annual$Band == "NULL LOS", ]; part <- part[match(years, part$FY), ]
       htmltools::tags$tr(class = if (code %in% c("QUA", "BBCS")) "los-group-start" else "",
-        htmltools::tags$th(scope = "row", labels[[code]]), lapply(percent(part$Share), htmltools::tags$td))
+        htmltools::tags$th(scope = "row", labels[[code]]), lapply(part$Share, heat_cell))
     })))
   list(years = years, bands = bands, pooled_data = pooled, annual_data = annual,
     scope_note = scope_note,
     pooled_panels = list(Trusts = pooled_chart(trusts), ICBs_BBCS = pooled_chart(c("QUA", "QHL", "BBCS"))),
     trend_panels = list(Trusts = trend_grid(trusts), ICBs_BBCS = trend_grid(c("QUA", "QHL", "BBCS"))),
     null_table = htmltools::div(class = "los-recording-panel", null_table,
-      htmltools::p(class = "chart-grid-note", "N/A means no pregnancies recorded for that organisation and financial year.")))
+      htmltools::div(class = "los-heat-key", htmltools::span("0.0%"),
+        htmltools::span(class = "los-heat-gradient", `aria-hidden` = "true"), htmltools::span(percent(heat_max)),
+        htmltools::span("Darker blue = higher % NULL LOS; one scale across all cells.")),
+      if (any(!is.finite(null_shares))) htmltools::p(class = "chart-grid-note", "N/A means no pregnancies recorded for that organisation and financial year.")))
 }
 
 los_chart_grid <- function(charts, codes, columns = 2L) {

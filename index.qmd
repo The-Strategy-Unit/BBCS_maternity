@@ -76,7 +76,7 @@ if (!identical(first_draft_projections$projection_geography$version, "english-on
 if (is.null(first_draft_projections$sankey_comparison_cluster_las))
   stop("Regenerate the projection charts with R/Run analysis.R for the grouped LA flow view.")
 demo_sankey_charts <- read_report_rds(".demo_sankeys.rds", report_run$run_id)
-if (!identical(demo_sankey_charts$version, "demographic-profile-v52"))
+if (!identical(demo_sankey_charts$version, "demographic-profile-v53"))
   stop("Regenerate the report charts with R/Run analysis.R to apply the updated ethnicity rules and demographic colours.")
 ```
 

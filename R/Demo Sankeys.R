@@ -777,7 +777,7 @@ cohort_match_group_label <- function(group) {
 }
 
 cohort_match_chart <- function(data, field, proportions = FALSE) {
-  horizontal <- field == "ethnicity_broad"
+  horizontal <- TRUE
   labels <- data$Label[data$Group == "Same trust"]
   colours <- c("Same trust" = "#006747", "Different trusts" = "#AE2573")
   # Keep percentage labels readable even when one status occupies a thin sliver.
@@ -793,8 +793,8 @@ cohort_match_chart <- function(data, field, proportions = FALSE) {
   chart <- plotly::plot_ly(height = if (horizontal) max(260, 31 * length(labels) + 90) else 260)
   for (group in names(colours)) {
     rows <- data[data$Group == group, ]
-    percent <- ifelse(is.na(rows$Share), "Percentage unavailable (no comparable pregnancies in this category)",
-      paste0(scales::percent(rows$Share, accuracy = .1), " of comparable pregnancies in this category"))
+    percent <- ifelse(is.na(rows$Share), "Percentage unavailable (no pregnancies in this category)",
+      paste0(scales::percent(rows$Share, accuracy = .1), " of pregnancies in this category"))
     hover <- paste0(rows$Label, "<br>", cohort_match_group_label(group), "<br>Pregnancies: ", scales::comma(rows$N), "<br>", percent)
     value <- if (proportions) rows$Share else rows$N
     chart <- plotly::add_trace(chart, type = "bar", name = group,
@@ -825,7 +825,7 @@ cohort_match_chart <- function(data, field, proportions = FALSE) {
     plotly::layout(barmode = if (proportions) "stack" else "group", bargap = .3, showlegend = FALSE,
       annotations = small_labels,
       meta = list(compact_cohort_profile = TRUE),
-      title = list(text = if (proportions) "Within-category percentages" else "Pregnancy counts", x = 0,
+      title = if (!proportions) list(text = "Pregnancy counts", x = 0,
         font = list(size = 18)),
       legend = list(orientation = "h", x = 0, y = 1.05, yanchor = "bottom", traceorder = "normal",
         font = list(size = 15)),
@@ -833,7 +833,7 @@ cohort_match_chart <- function(data, field, proportions = FALSE) {
       yaxis = if (horizontal) category_axis else value_axis,
       margin = list(l = if (horizontal) 120 else 75,
         r = if (horizontal && (!proportions || nrow(small))) 80 else 20,
-        t = if (!horizontal && nrow(small)) 58 else 40,
+        t = if (proportions) 12 else 40,
         b = if (horizontal) 50 else if (field == "imd_quintile") 75 else 55),
       font = list(family = "Arial", size = 15), hoverlabel = list(font = list(size = 15)),
       paper_bgcolor = "white", plot_bgcolor = "white") |>
@@ -843,7 +843,7 @@ cohort_match_chart <- function(data, field, proportions = FALSE) {
 
 cohort_match_panels <- function(data, field, title, total) {
   htmltools::div(class = "demo-sankey-panel cohort-match-card",
-    htmltools::tags$h4(title), chart_total(total, "comparable pregnancies"),
+    htmltools::tags$h4(title), chart_total(total, "pregnancies"),
     htmltools::div(class = "demo-outcome-grid",
       htmltools::div(class = "cohort-match-chart", cohort_match_chart(data, field)),
       htmltools::div(class = "cohort-match-chart", cohort_match_chart(data, field, TRUE))))
@@ -865,7 +865,7 @@ cohort_match_org_profiles <- function(master, field, group, categories) {
   key <- report_colour_key(c("Same trust" = "#006747", "Different trust or home birth" = "#AE2573"), "cohort-match-key")
   stacked <- lapply(codes, function(code) htmltools::div(class = "demo-sankey-panel",
     htmltools::tags$h4(cohort_profile_org_label(code, group)),
-    chart_total(totals[[code]], "comparable pregnancies"),
+    chart_total(totals[[code]], "pregnancies"),
     cohort_match_chart(counts[[code]], field, proportions = TRUE)))
   list(data = counts, charts = htmltools::tagList(key, htmltools::div(class = "cohort-match-cards", panels)),
     stacked_grid = htmltools::tagList(key, htmltools::div(class = "cohort-match-stacked-grid", stacked)))
@@ -889,10 +889,10 @@ cohort_match_heatmap <- function(rows, title) {
   cell <- function(i, j) {
     value <- share[i, j]
     if (is.na(value)) return(htmltools::tags$td(class = "no-comparisons",
-      title = "No comparable pregnancies", "\u2014"))
+      title = "No pregnancies", "\u2014"))
     htmltools::tags$td(style = paste0("background-color:", pink[1 + round(100 * value)],
       ";color:", if (value >= .82) "white" else "black"),
-      title = paste0(different[i, j], " of ", total[i, j], " comparable pregnancies"),
+      title = paste0(different[i, j], " of ", total[i, j], " pregnancies"),
       scales::percent(value, accuracy = 1))
   }
   body <- lapply(seq_len(nrow(share)), function(i) htmltools::tags$tr(
@@ -900,7 +900,7 @@ cohort_match_heatmap <- function(rows, title) {
     lapply(seq_len(ncol(share)), function(j) cell(i, j))))
   htmltools::div(class = "demo-sankey-panel",
     htmltools::tags$h4(title),
-    chart_total(sum(counts), "comparable pregnancies with known age and IMD"),
+    chart_total(sum(counts), "pregnancies with known age and IMD"),
     htmltools::tags$table(class = "cohort-match-heatmap", `aria-label` = paste(title, "percentage at a different trust or home"),
       htmltools::tags$thead(htmltools::tags$tr(htmltools::tags$th(scope = "col", "Age"),
         lapply(colnames(share), function(q) htmltools::tags$th(scope = "col", paste0("Q", q))))),
@@ -910,9 +910,9 @@ cohort_match_heatmap <- function(rows, title) {
 cohort_match_heatmap_grid <- function(master, group) {
   codes <- demo_bbcs_org_codes(group, include_other = TRUE)
   htmltools::tagList(
-    htmltools::tags$p("Rows show age at pregnancy and columns show IMD quintile, from Q1 (most deprived) to Q5 (least deprived). Each cell shows the percentage of comparable pregnancies delivered at a different trust or at home. Pregnancies with unknown age or IMD are excluded from these maps."),
+    htmltools::tags$p("Rows show age at pregnancy and columns show IMD quintile, from Q1 (most deprived) to Q5 (least deprived). Each cell shows the percentage of pregnancies delivered at a different trust or at home. Pregnancies with unknown age or IMD are excluded from these maps."),
     htmltools::div(class = "cohort-match-heatmap-key", "0%", htmltools::span(`aria-hidden` = "true"),
-      "100%", htmltools::tags$small("\u2014  No comparable pregnancies")),
+      "100%", htmltools::tags$small("\u2014  No pregnancies")),
     htmltools::div(class = "cohort-match-stacked-grid", lapply(codes, function(code)
       cohort_match_heatmap(cohort_match_org_rows(master, group, code), cohort_profile_org_label(code, group)))))
 }
@@ -1053,7 +1053,7 @@ demographics_cleaned <- prepare_demographics(demographics)
 # Section 5 also includes a pooled Other trusts card.
 demo_delivery_profiles <- build_delivery_pattern_profiles(get("Demo Sankeys"))
 demo_sankey_charts <- list(
-  version = "demographic-profile-v52",
+  version = "demographic-profile-v53",
   cohort_total = dc_count(sum(`Demo Sankeys`$N)),
   booking_totals = with(`Demo Sankeys`, dc_count(c(
     anywhere = sum(N[Booking != "No booking"]),

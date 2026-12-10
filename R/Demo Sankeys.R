@@ -969,13 +969,13 @@ delivery_pattern_counts <- function(rows, field, categories = NULL) {
     dplyr::ungroup() |> dplyr::select(Category, Label, Outcome, N, Category_total, Share)
 }
 
-delivery_pattern_chart <- function(data, field, code, group, labels_above = FALSE) {
+delivery_pattern_chart <- function(data, field, code, group, mixed_labels = FALSE) {
   key <- delivery_pattern_key()
   labels <- unique(data$Label)
   ticks <- vapply(labels, function(x) paste(strwrap(x, 19), collapse = "<br>"), character(1))
   label_lines <- lengths(strsplit(ticks, "<br>", fixed = TRUE))
-  chart <- plotly::plot_ly(height = if (labels_above)
-    max(285, sum(pmax(64, label_lines * 17 + 16)) + 85) else
+  chart <- plotly::plot_ly(height = if (mixed_labels)
+    max(240, sum(pmax(44, label_lines * 17 + 10)) + 72) else
     max(285, sum(pmax(35, label_lines * 17 + 8)) + 65))
   for (i in seq_len(nrow(key))) {
     rows <- data[data$Outcome == key$Outcome[i], ]
@@ -983,7 +983,7 @@ delivery_pattern_chart <- function(data, field, code, group, labels_above = FALS
       x = rows$Share, y = rows$Label, name = key$Label[i],
       marker = list(color = key$Colour[i]),
       text = ifelse(rows$N > 0 & is.finite(rows$Share), scales::percent(rows$Share, accuracy = .1), ""),
-      textposition = if (labels_above) "none" else "inside", insidetextanchor = "middle", textangle = 0,
+      textposition = if (mixed_labels) "none" else "inside", insidetextanchor = "middle", textangle = 0,
       textfont = list(size = 13, color = if (key$Outcome[i] %in% c("Outside cluster", "Unknown location")) "#111111" else "white"),
       constraintext = "inside",
       customdata = paste0(rows$Label, "<br>", key$Label[i], "<br>",
@@ -992,33 +992,46 @@ delivery_pattern_chart <- function(data, field, code, group, labels_above = FALS
       hovertemplate = "%{customdata}<extra></extra>",
       meta = list(delivery_pattern_field = field, organisation = code, organisation_group = group))
   }
-  annotations <- if (labels_above) unlist(lapply(labels, function(label) {
+  annotations <- if (mixed_labels) unlist(lapply(labels, function(label) {
     rows <- data[data$Label == label, ]
     rows <- rows[match(key$Outcome, rows$Outcome), ]
-    notes <- stacked_share_annotations(rep(label, nrow(rows)), rows$Share, outside = TRUE)
-    shares <- rows$Share[is.finite(rows$Share) & rows$Share > 0]
-    lapply(seq_along(notes), function(i) {
-      # Two lanes above the bar retain the shared helper's horizontal spacing.
-      notes[[i]]$ay <- if (notes[[i]]$ay < 0) -20 else -36
-      notes[[i]]$text <- if (shares[i] < .001) "&lt;0.1%" else scales::percent(shares[i], accuracy = .1)
-      notes[[i]]
+    keep <- is.finite(rows$Share) & rows$Share > 0
+    shares <- rows$Share[keep]
+    centres <- cumsum(shares) - shares / 2
+    outside <- shares < .1
+    positions <- centres
+    if (any(outside)) {
+      offsets <- (seq_len(sum(outside)) - 1) * .095
+      positions[outside] <- offsets + pmin(.965 - max(offsets), pmax(.035, cummax(centres[outside] - offsets)))
+    }
+    lapply(seq_along(shares), function(i) {
+      note <- list(name = "delivery-share-label", x = centres[i], y = label, xref = "x", yref = "y",
+        text = if (shares[i] < .001) "&lt;0.1%" else scales::percent(shares[i], accuracy = .1),
+        font = list(family = "Arial", size = 44 / 3, color = if (outside[i]) "#333333" else
+          if (rows$Outcome[keep][i] %in% c("Outside cluster", "Unknown location")) "#111111" else "white"),
+        showarrow = outside[i], borderpad = 1,
+        bgcolor = if (outside[i]) "white" else "rgba(0,0,0,0)")
+      if (outside[i]) note <- c(note, list(ax = positions[i], axref = "x", ay = -21, ayref = "pixel",
+        arrowhead = 0, arrowwidth = 1, arrowcolor = "#888888"))
+      note
     })
   }), recursive = FALSE)
   chart |> plotly::layout(barmode = "stack", showlegend = FALSE,
-    bargap = if (labels_above) .75 else .2,
+    bargap = if (mixed_labels) .54 else .2,
     annotations = annotations,
-    meta = list(delivery_pattern_field = field, stacked_share_labels = labels_above),
+    meta = list(delivery_pattern_field = field, mixed_delivery_labels = mixed_labels),
     uniformtext = list(minsize = 12, mode = "hide"),
     xaxis = list(title = "% within demographic group", range = c(0, 1), dtick = .25, tickformat = ".0%"),
-    yaxis = list(title = "", type = if (labels_above) "category" else NULL,
+    yaxis = list(title = "", type = if (mixed_labels) "category" else NULL,
       categoryorder = "array", categoryarray = rev(labels),
       tickmode = "array", tickvals = labels, ticktext = ticks, automargin = FALSE),
     margin = list(l = if (field == "ethnicity_broad") 135 else if (field == "imd_quintile") 150 else 70,
-      r = 12, t = if (labels_above) 40 else 12, b = 55), font = list(family = "Arial", size = 14)) |>
+      r = if (mixed_labels) 24 else 12, t = if (mixed_labels) 24 else 12,
+      b = if (mixed_labels) 48 else 55), font = list(family = "Arial", size = 14)) |>
     plotly::config(displayModeBar = FALSE, responsive = TRUE) |> dc_widget()
 }
 
-build_delivery_pattern_profiles <- function(master, include_other = FALSE, labels_above = FALSE) {
+build_delivery_pattern_profiles <- function(master, include_other = FALSE, mixed_labels = FALSE) {
   # Booking providers define panels. Projection residence exclusions do not apply.
   master <- master[master$Booking != "No booking", , drop = FALSE]
   key <- delivery_pattern_key()
@@ -1033,13 +1046,13 @@ build_delivery_pattern_profiles <- function(master, include_other = FALSE, label
         htmltools::div(class = "demo-sankey-panel",
           htmltools::h4(cohort_profile_org_label(code, group)),
           chart_total(sum(selected[[code]]$N), "pregnancies with a recorded booking"),
-          delivery_pattern_chart(counts[[code]], field, code, group, labels_above))
+          delivery_pattern_chart(counts[[code]], field, code, group, mixed_labels))
       })
       list(data = counts, grid = htmltools::tagList(
         report_colour_key(stats::setNames(key$Colour, key$Label), "delivery-pattern-key"),
         htmltools::div(class = "demo-sankey-grid delivery-pattern-grid", panels),
         htmltools::p(class = "cohort-overview-note",
-          if (labels_above) "Each non-empty demographic category totals 100%. Percentages appear above each segment; leader lines identify small segments. Empty categories have no bar." else
+          if (mixed_labels) "Each non-empty demographic category totals 100%. Percentages appear inside larger segments and above smaller segments, with leader lines. Empty categories have no bar." else
             "Each non-empty demographic category totals 100%. Hover for percentages and controlled counts, including small segments. Empty categories have no bar.",
           if (field == "imd_quintile") " IMD quintile 1 (most deprived); quintile 5 (least deprived). Colour represents delivery outcome.")))
     })
@@ -1053,7 +1066,7 @@ demographics_cleaned <- prepare_demographics(demographics)
 # Section 5 also includes a pooled Other trusts card.
 demo_delivery_profiles <- build_delivery_pattern_profiles(get("Demo Sankeys"))
 demo_sankey_charts <- list(
-  version = "demographic-profile-v53",
+  version = "demographic-profile-v54",
   cohort_total = dc_count(sum(`Demo Sankeys`$N)),
   booking_totals = with(`Demo Sankeys`, dc_count(c(
     anywhere = sum(N[Booking != "No booking"]),
@@ -1064,7 +1077,7 @@ demo_sankey_charts <- list(
   cohort_trust_profiles = build_cohort_trust_profiles(`Demo Sankeys`),
   cohort_icb_profiles = build_cohort_trust_profiles(`Demo Sankeys`, "ICB_Cluster"),
   cohort_match_profiles = build_cohort_match_profiles(`Demo Sankeys`),
-  delivery_pattern_profiles = build_delivery_pattern_profiles(get("Demo Sankeys"), include_other = TRUE, labels_above = TRUE),
+  delivery_pattern_profiles = build_delivery_pattern_profiles(get("Demo Sankeys"), include_other = TRUE, mixed_labels = TRUE),
   overview_delivery = demo_overview_tabs(get("Demo Sankeys"), "Delivery", demo_delivery_profiles),
   overview_booking = demo_overview_tabs(`Demo Sankeys`, "Booking"),
   overall = htmltools::tagList(chart_total(sum(`Demo Sankeys`$N), "BBCS cohort pregnancies"),

@@ -183,13 +183,11 @@ a { color: var(--su-blue); }
   gap: 1.5rem;
 }
 .demo-sankey-panel p { margin: 0.2rem 0; font-size: 0.85rem; }
-/* Section 5.4: preserve room for labels above even the smallest segments. */
+/* Section 5.4: two compact charts per row, with room for percentage labels. */
 #demographic-delivery-patterns { container-type: inline-size; }
-@container (max-width: 1100px) {
-  #demographic-delivery-patterns .delivery-pattern-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container (max-width: 700px) {
-  #demographic-delivery-patterns .delivery-pattern-grid { grid-template-columns: 1fr; }
+#demographic-delivery-patterns .delivery-pattern-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 850px) {
+  #demographic-delivery-patterns .delivery-pattern-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .cohort-match-cards { display: grid; gap: 0.75rem; }
 .cohort-match-card { container-type: inline-size; }

@@ -180,6 +180,57 @@
     });
   }
 
+  // Section 5.4: fit labels to the measured segment width, keeping the same
+  // readable font when tabs open or cards resize. Only small labels get leaders.
+  function deliveryShareAnnotations(plot, innerWidth) {
+    const labels = plot.layout.yaxis.tickvals || [];
+    const notes = [];
+    let extraLanes = 0;
+    context.font = `${typography.body}px ${typography.family}`;
+    labels.forEach(label => {
+      let total = 0;
+      const outside = [];
+      plot.data.forEach(trace => {
+        const i = (trace.y || []).indexOf(label);
+        const share = i < 0 ? NaN : trace.x[i];
+        if (!Number.isFinite(share) || share <= 0) return;
+        const centre = total + share / 2;
+        total += share;
+        const text = share < .001 ? '<0.1%' : `${(100 * share).toFixed(1)}%`;
+        const textWidth = context.measureText(text).width + 4;
+        const inside = share >= .1 && share * innerWidth >= textWidth + 10;
+        const colour = Array.isArray(trace.marker.color) ? trace.marker.color[i] : trace.marker.color;
+        const note = {name: 'delivery-share-label', x: centre, y: label, xref: 'x', yref: 'y',
+          text: text.replace('<', '&lt;'), showarrow: !inside, borderpad: 1,
+          bgcolor: inside ? 'rgba(0,0,0,0)' : 'white',
+          font: chartFont({color: !inside ? '#333333' :
+            ['#ED8B00', '#959595'].includes(String(colour).toUpperCase()) ? '#111111' : 'white'})};
+        notes.push(note);
+        if (!inside) outside.push({note, centre: centre * innerWidth, width: textWidth});
+      });
+      // Extra lanes are only needed at unusually narrow widths. Reserve height
+      // for them rather than hiding labels or shrinking the text.
+      let laneCount = 1;
+      const lanesFor = n => Array.from({length: n}, (_, lane) => outside.filter((_, i) => i % n === lane));
+      const required = lane => lane.reduce((sum, item) => sum + item.width, 0) + Math.max(0, lane.length - 1) * 8;
+      while (laneCount < outside.length && lanesFor(laneCount).some(lane => required(lane) > innerWidth - 4)) laneCount++;
+      extraLanes = Math.max(extraLanes, laneCount - 1);
+      lanesFor(laneCount).forEach((lane, laneIndex) => {
+        const positions = lane.map(item => Math.max(item.width / 2 + 2,
+          Math.min(innerWidth - item.width / 2 - 2, item.centre)));
+        for (let i = 1; i < lane.length; i++) positions[i] = Math.max(positions[i],
+          positions[i - 1] + (lane[i - 1].width + lane[i].width) / 2 + 8);
+        if (lane.length) positions[lane.length - 1] = Math.min(positions[lane.length - 1], innerWidth - lane.at(-1).width / 2 - 2);
+        for (let i = lane.length - 2; i >= 0; i--) positions[i] = Math.min(positions[i],
+          positions[i + 1] - (lane[i + 1].width + lane[i].width) / 2 - 8);
+        lane.forEach((item, i) => Object.assign(item.note, {
+          ax: positions[i] / innerWidth, axref: 'x', ay: -21 - 18 * laneIndex, ayref: 'pixel',
+          arrowhead: 0, arrowwidth: 1, arrowcolor: '#888888'}));
+      });
+    });
+    return {annotations: notes, extraHeight: extraLanes * 18 * labels.length};
+  }
+
   async function fit(plot, state) {
     if (!plot._fullLayout || !plot.clientWidth || !plot.getClientRects().length || state.busy) return;
     const parentStyle = getComputedStyle(plot.parentElement);
@@ -190,7 +241,7 @@
     // Category charts need their row spacing even in a short browser window.
     // Let the page scroll instead of squeezing paired bars and axis labels.
     // Keep the existing card size: larger text takes space from the plot area.
-    const height = state.sankey || state.compactPopulation || state.compactProfile || state.overviewBar || plot.layout.meta?.stacked_share_labels
+    let height = state.sankey || state.compactPopulation || state.compactProfile || state.overviewBar || plot.layout.meta?.stacked_share_labels
       ? state.height : Math.min(state.height, Math.max(320, window.innerHeight - 48));
     const key = `${width}:${height}`;
     if (state.key === key && Math.abs(plot._fullLayout.width - width) < 1 &&
@@ -223,10 +274,19 @@
         const lines = (plot.layout.yaxis.ticktext || []).flatMap(t => String(t).split(/<br\s*\/?>/i));
         margin.l = Math.ceil(Math.max(32, ...lines.map(t => context.measureText(t).width))) + 8;
       }
-      const annotations = state.annotations.map(a => ({...a,
+      let annotations = state.annotations.map(a => ({...a,
         text: a.xref === 'paper' ? wrap(a.text || '',
           Math.max(140, width - (margin.l || 60) - (margin.r || 20)), a.font?.size || 12) : a.text
       }));
+      if (plot.layout.meta?.mixed_delivery_labels) {
+        const fitted = deliveryShareAnnotations(plot, Math.max(1, width - (margin.l || 0) - (margin.r || 0)));
+        annotations = fitted.annotations;
+        height = state.height + fitted.extraHeight;
+        update.height = height;
+        const range = plot._fullLayout.yaxis.range;
+        const rows = Math.max(1, Math.abs(range[1] - range[0]) || (plot.layout.yaxis.tickvals || []).length);
+        update.bargap = Math.max(.2, 1 - 20 / ((height - (margin.t || 0) - (margin.b || 0)) / rows));
+      }
       // Wrapped coverage notes need more room above a narrow chart, clear of
       // the historical/future labels anchored to the time axis.
       let topOffset = 38;
